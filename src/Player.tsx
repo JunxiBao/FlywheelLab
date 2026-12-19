@@ -194,8 +194,13 @@ export function Player({
       v.removeEventListener('seeked', settle)
       v.removeEventListener('loadeddata', settle)
     }
+    const next = stamps[frame + 1] ?? v.duration
+    const frameSpan = Math.max(0.008, Number.isFinite(next - t) && next > t ? next - t : 1 / 60)
     function atTarget() {
-      return !stopped && !v.seeking && v.readyState >= 2 && frameAt(stamps, v.currentTime) === frame
+      if (stopped || v.seeking || v.readyState < 2) return false
+      if (frameAt(stamps, v.currentTime) === frame) return true
+      // Safari / MOV decoders may settle a few milliseconds off the packet PTS.
+      return Math.abs(v.currentTime - t) <= Math.max(0.015, frameSpan * 0.65)
     }
     // Some decoders do not deliver a new RVFC for a seek within a single frame.
     function settle() {
@@ -217,14 +222,17 @@ export function Player({
       if (hasCallback) {
         const arrived: VideoFrameRequestCallback = (_, meta) => {
           if (stopped) return
-          if (atTarget() && frameAt(stamps, meta.mediaTime) === frame) {
+          if (
+            atTarget() &&
+            (frameAt(stamps, meta.mediaTime) === frame ||
+              Math.abs(meta.mediaTime - t) <= Math.max(0.015, frameSpan * 0.65))
+          ) {
             flushSync(() => show(frame))
           } else videoId = v.requestVideoFrameCallback(arrived)
         }
         videoId = v.requestVideoFrameCallback(arrived)
       }
-      const next = stamps[frame + 1] ?? v.duration
-      const target = t + Math.max(0, Math.min(0.002, (next - t) * 0.2))
+      const target = t + Math.max(0, Math.min(0.004, frameSpan * 0.35))
       if (Number.isFinite(target) && Math.abs(v.currentTime - target) > 0.0001) v.currentTime = target
       settle()
       return cleanup
@@ -285,17 +293,12 @@ export function Player({
       toggle()
       return
     }
-    if (
-      el.seeking ||
-      el.readyState < 2 ||
-      activeFrame !== frame ||
-      shown.current !== frame ||
-      frameAt(stamps, el.currentTime) !== frame
-    )
-      return
-    const transform = e.currentTarget.getScreenCTM()
-    if (!transform) return
-    const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(transform.inverse())
+    if (el.seeking || el.readyState < 2 || activeFrame !== frame || shown.current !== frame) return
+    // Map directly through the rendered video box (avoids Safari getScreenCTM() bugs on cropped/scaled SVGs).
+    const rect = el.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const x = ((e.clientX - rect.left) * w) / rect.width
+    const y = ((e.clientY - rect.top) * h) / rect.height
     if (x >= 0 && x < w && y >= 0 && y < h) mark({ x, y })
   }
   return (

@@ -93,3 +93,59 @@ test('rescues motion-blurred markers during fast angular acceleration', () => {
   }
   assert.equal(tracked, 60)
 })
+
+test('calibrates and tracks a red marker on a warm wooden wheel despite off-center click and orange background', () => {
+  const w = 220
+  const c = { x: 110, y: 110 }
+  const r = 82
+  const render = (angle: number) => {
+    const pixels = new Uint8ClampedArray(w * w * 4)
+    const mx = c.x + r * Math.cos(angle)
+    const my = c.y + r * Math.sin(angle)
+    for (let y = 0; y < w; y++)
+      for (let x = 0; x < w; x++) {
+        const d = Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y)
+        let R = 40,
+          G = 38,
+          B = 36
+        if (d < 92 && d > 68) {
+          // Warm plywood rim (high raw chroma ~68!)
+          R = 195
+          G = 152
+          B = 104
+        } else if ((x + 0.5 - c.x) ** 2 + (y + 0.5 - (c.y - 52)) ** 2 < 24 ** 2) {
+          // Orange object behind wheel
+          R = 230
+          G = 125
+          B = 34
+        }
+        if ((x + 0.5 - mx) ** 2 + (y + 0.5 - my) ** 2 < 7 ** 2) {
+          R = 185
+          G = 18
+          B = 14
+        }
+        const i = 4 * (y * w + x)
+        pixels[i] = R
+        pixels[i + 1] = G
+        pixels[i + 2] = B
+        pixels[i + 3] = 255
+      }
+    return pixels
+  }
+  // Click 10px off-center onto adjacent wood next to the red dot
+  const startAngle = (5 * Math.PI) / 6
+  const startPt = { x: c.x + r * Math.cos(startAngle) + 10, y: c.y + r * Math.sin(startAngle) }
+  const detect = markerTracker(w, w, c, startPt)
+  for (let i = 0; i < 30; i++) {
+    const t = i / 60
+    const a = startAngle + 2 * t + 4 * t * t
+    const res = detect(render(a), t)
+    assert.ok(res)
+    const tx = c.x + r * Math.cos(a)
+    const ty = c.y + r * Math.sin(a)
+    assert.ok(Math.hypot(res.x - tx, res.y - ty) < 1.2)
+  }
+  // Clicking plain wood far from the red dot must still throw VisionError
+  const plainWood = markerTracker(w, w, c, { x: c.x + r, y: c.y })
+  assert.throws(() => plainWood(render(startAngle), 0), VisionError)
+})

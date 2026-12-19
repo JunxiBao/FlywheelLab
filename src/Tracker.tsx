@@ -114,6 +114,7 @@ function Session({
     [end, setEnd] = useState(0)
   const [center, setCenter] = useState<Point | null>(demo ? demoCenter : null)
   const [marker, setMarker] = useState<Point | null>(demo ? demoMarker : null)
+  const [customMarker, setCustomMarker] = useState(demo)
   const [action, setAction] = useState<'center' | 'rim' | 'marker' | 'manual' | ''>(demo ? '' : 'center')
   const [rim, setRim] = useState<Rim | null>(demo ? { ...demoCenter, r: 273, quality: 1 } : null)
   const [single, setSingle] = useState(demo)
@@ -132,7 +133,15 @@ function Session({
     setSingle(false)
     setRim({ ...c, r, quality: circle.quality })
     setCenter(c)
-    setMarker({ x: c.x, y: c.y - r * 0.84 })
+    const keepMarker =
+      customMarker &&
+      marker &&
+      Math.hypot(marker.x - c.x, marker.y - c.y) >= 12 &&
+      Math.hypot(marker.x - c.x, marker.y - c.y) <= r * 1.04
+    if (!keepMarker) {
+      setMarker({ x: c.x, y: c.y - r * 0.84 })
+      setCustomMarker(false)
+    }
     setAction(manual ? 'manual' : '')
     setAuto([])
     setError('')
@@ -219,7 +228,10 @@ function Session({
     seek(a)
     setAuto([])
     setError('')
-    if (start !== a && single) setMarker(null)
+    if (start !== a && single) {
+      setMarker(null)
+      setCustomMarker(false)
+    }
     setClicks((prev) => prev.filter((p) => p.t >= ts[a] && p.t <= ts[b]))
     setAction(
       !center
@@ -240,6 +252,7 @@ function Session({
       setCenter(p)
       setRim(null)
       setMarker(null)
+      setCustomMarker(false)
       setAuto([])
       setAction(manual ? 'manual' : single ? 'marker' : 'rim')
       seek(start)
@@ -250,20 +263,36 @@ function Session({
         return
       }
       setRim({ ...center, r, quality: 1 })
-      setMarker({ x: center.x, y: center.y - 0.84 * r })
+      // Keep an already user-picked marker if it lies inside the updated rim.
+      const keep =
+        customMarker &&
+        marker &&
+        Math.hypot(marker.x - center.x, marker.y - center.y) >= 12 &&
+        Math.hypot(marker.x - center.x, marker.y - center.y) <= r * 1.04
+      if (!keep) {
+        const theta = Math.atan2(p.y - center.y, p.x - center.x)
+        setMarker({ x: center.x + 0.84 * r * Math.cos(theta), y: center.y + 0.84 * r * Math.sin(theta) })
+        setCustomMarker(false)
+      }
       setAuto([])
       setAction('')
     } else if (action === 'marker') {
       if (frame !== start) {
         seek(start)
-        setError('请在区间起点重新点选彩色圆点。')
+        setError('请在区间起点重新点选标记。')
         return
       }
-      if (center && rim && Math.hypot(p.x - center.x, p.y - center.y) > rim.r * 1.04) {
+      const dist = center ? Math.hypot(p.x - center.x, p.y - center.y) : 0
+      if (center && dist < 12) {
+        setError('标记太靠近轴心，请选取更靠外的位置。')
+        return
+      }
+      if (!single && center && rim && dist > rim.r * 1.04) {
         setError('参考点在轮缘以外，请重新选取。')
         return
       }
       setMarker(p)
+      setCustomMarker(true)
       setAuto([])
       setAction('')
     } else if (action === 'manual' && center) {
@@ -467,8 +496,23 @@ function Session({
                     setError('')
                     setAuto([])
                     seek(start)
-                    setMarker(dot || !rim ? null : { x: rim.x, y: rim.y - rim.r * 0.84 })
-                    setAction(!center ? 'center' : dot ? 'marker' : rim ? '' : 'rim')
+                    if (dot) {
+                      // Preserve a user-picked marker; only clear the auto-placed 12-o'clock placeholder.
+                      if (!customMarker) setMarker(null)
+                      setAction(!center ? 'center' : customMarker && marker ? '' : 'marker')
+                    } else {
+                      const validForWheel =
+                        marker &&
+                        center &&
+                        rim &&
+                        Math.hypot(marker.x - center.x, marker.y - center.y) >= 12 &&
+                        Math.hypot(marker.x - center.x, marker.y - center.y) <= rim.r * 1.04
+                      if (!validForWheel) {
+                        setMarker(rim ? { x: rim.x, y: rim.y - rim.r * 0.84 } : null)
+                        setCustomMarker(false)
+                      }
+                      setAction(!center ? 'center' : rim ? '' : 'rim')
+                    }
                   }}
                 >
                   <option value="wheel">整轮纹理</option>
