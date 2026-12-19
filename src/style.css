@@ -243,7 +243,7 @@ main.shell {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding-block: 18px 24px;
+  padding-block: 10px 14px;
 }
 .tracker-root {
   width: 100%;
@@ -260,25 +260,44 @@ main.shell {
 }
 .cockpit-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) clamp(360px, 37%, 470px);
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.48fr) clamp(380px, 39%, 500px);
+  gap: 14px;
   align-items: stretch;
 }
 .cockpit-left,
 .cockpit-right {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 .cockpit-left .player {
   flex: 1;
 }
-.cockpit-chart {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+.chart-deck {
+  padding: 14px 18px;
+  margin-top: 0;
+}
+.deck-bar {
+  margin-bottom: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.deck-bar .chart-tabs button {
+  min-height: 28px;
+  padding: 0 11px;
+  font-size: 12px;
+}
+.deck-grid {
+  display: grid;
+  gap: 16px;
+}
+.deck-cell {
+  min-width: 0;
+}
+.deck-cell + .deck-cell {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
 }
 .compact-top {
   gap: 8px;
@@ -814,7 +833,12 @@ details p {
 }
 .track-metrics {
   margin: 0;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 12px 6px;
+  row-gap: 10px;
+}
+.track-metrics .metric:nth-child(4) {
+  border-left: 0;
 }
 .metric {
   padding-inline: 12px;

@@ -51,6 +51,23 @@ const demoCenter = { x: 640, y: 320 },
   demoMarker = { x: 817, y: 191 }
 type Props = { lab: Lab; update: Update; active: boolean; records: (sim: boolean) => void }
 type Clip = { demo: boolean; file: File | null; id: number }
+function useChartSlots() {
+  const calcSlots = () => {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    if (w >= 1620 && h >= 800) return 4
+    if (w >= 1220 && h >= 760) return 3
+    if (w >= 960 && h >= 740) return 2
+    return 1
+  }
+  const [slots, setSlots] = useState(calcSlots)
+  useEffect(() => {
+    const onResize = () => setSlots(calcSlots())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return slots
+}
 function nearest(ts: number[], v: number) {
   let lo = 0,
     hi = ts.length - 1
@@ -334,36 +351,60 @@ function Session({
   const changing = results && valid.some((p) => Math.abs(p.residual) > 0.35)
   const cursor = t >= 0 && t <= (valid.at(-1)?.t ?? 0) ? t : undefined
   const [chart, setChart] = useState(0)
-  const series = useMemo(() => {
-    const dots = valid.map((p) => ({
-      x: p.t,
-      y: [p.localOmega, p.theta, p.residual, results?.alpha ?? 0][chart],
-    }))
+  const slots = useChartSlots()
+  const allCharts = useMemo(() => {
     const line = valid.map((p) => ({ x: p.t, y: p.theta - p.residual }))
-    if (chart === 0)
-      return [
-        { name: '局部角速度', kind: 'line' as const, color: '#007b83', data: dots },
-        {
-          name: '整段拟合',
-          kind: 'line' as const,
-          color: '#0b57d0',
-          data: valid.map((p) => ({ x: p.t, y: p.omega })),
-        },
-      ]
-    return chart === 1
-      ? [
-          { name: '观测值', kind: 'dots' as const, color: '#007b83', data: dots },
+    return [
+      {
+        id: 0,
+        short: 'ω',
+        title: '角速度 ω(t)',
+        yLabel: 'ω (rad/s)',
+        series: [
+          { name: '局部角速度', kind: 'line' as const, color: '#007b83', data: valid.map((p) => ({ x: p.t, y: p.localOmega })) },
+          { name: '整段拟合', kind: 'line' as const, color: '#0b57d0', data: valid.map((p) => ({ x: p.t, y: p.omega })) },
+        ],
+      },
+      {
+        id: 1,
+        short: 'θ',
+        title: '角位置 θ(t)',
+        yLabel: 'θ (rad)',
+        series: [
+          { name: '观测值', kind: 'dots' as const, color: '#007b83', data: valid.map((p) => ({ x: p.t, y: p.theta })) },
           { name: '二次拟合', kind: 'line' as const, color: '#0b57d0', data: line },
-        ]
-      : [
-          {
-            name: ['拟合值', '', '观测 − 拟合', '恒定 α'][chart],
-            kind: chart === 0 ? ('area' as const) : ('line' as const),
-            color: chart === 2 ? '#007b83' : '#0b57d0',
-            data: dots,
-          },
-        ]
-  }, [results, chart])
+        ],
+      },
+      {
+        id: 2,
+        short: '残差',
+        title: '拟合残差 Δθ',
+        yLabel: 'Δθ (rad)',
+        series: [
+          { name: '观测 − 拟合', kind: 'line' as const, color: '#007b83', data: valid.map((p) => ({ x: p.t, y: p.residual })) },
+        ],
+      },
+      {
+        id: 3,
+        short: 'α',
+        title: '角加速度 α(t)',
+        yLabel: 'α (rad/s²)',
+        series: [
+          { name: '恒定 α', kind: 'line' as const, color: '#0b57d0', data: valid.map((p) => ({ x: p.t, y: results?.alpha ?? 0 })) },
+        ],
+      },
+    ]
+  }, [results, valid])
+  const visibleCharts =
+    slots >= 4
+      ? [0, 1, 2, 3]
+      : slots === 3
+        ? [0, 1, chart === 3 ? 3 : 2]
+        : slots === 2
+          ? chart >= 2
+            ? [2, 3]
+            : [0, 1]
+          : [chart]
   const compare = useMemo(() => {
     if (!clicks.length || !auto.length || !center) return
     const map = new Map(auto.filter((x) => x.quality).map((x) => [x.t, x]))
@@ -416,18 +457,6 @@ function Session({
             onDrag={drag}
             stamps={ts}
           />
-          <div className="metrics track-metrics">
-            <Metric
-              label="角速度 ω"
-              value={cursor != null ? fmt(valid[nearest(local, cursor)]?.localOmega, 3) : '—'}
-              unit="rad/s"
-            />
-            <Metric label="角加速度 α" value={results ? fmt(results.alpha, 4) : '—'} unit="rad/s²" />
-            <Metric label="线加速度 a" value={fmt(force?.a, 4)} unit="m/s²" />
-            <Metric label="张力 T" value={fmt(force?.T, 4)} unit="N" />
-            <Metric label="力矩 τ" value={fmt(force?.tau, 6)} unit="N·m" />
-            <Metric label="拟合 R²" value={results ? results.r2.toFixed(5) : '—'} />
-          </div>
         </div>
         <aside className="cockpit-right">
           <div className="inspector panel">
@@ -573,39 +602,88 @@ function Session({
               )}
             </div>
           </div>
-          {results && (
-            <div className="panel chart-panel cockpit-chart">
-              <div className="chart-tabs">
-                {['ω', 'θ', '残差', 'α'].map((v, i) => (
-                  <button key={i} aria-pressed={chart === i} onClick={() => setChart(i)}>
-                    {v}
-                  </button>
-                ))}
-              </div>
-              {changing && <div className="warning compact-warn">偏离匀加速，请核对区间。</div>}
-              {results.warnings.map((w) => (
-                <div className="warning compact-warn" key={w}>
-                  {w}
-                </div>
-              ))}
-              {compare && (
-                <div className="comparison compact-warn">
-                  对照 {compare.n} 点 · 差 {fmt(compare.mae)} rad
-                </div>
-              )}
-              <Plot
-                title={['角速度 ω(t)', '角位置 θ(t)', '拟合残差', '角加速度 α(t)'][chart]}
-                xLabel="t (s)"
-                yLabel={['ω (rad/s)', 'θ (rad)', 'Δθ (rad)', 'α (rad/s²)'][chart]}
-                series={series}
-                cursor={cursor}
-                height={188}
-                onSeek={(x) => seek(nearest(ts, t0 + x * slow))}
-              />
-            </div>
-          )}
+          <div className="metrics track-metrics">
+            <Metric
+              label="角速度 ω"
+              value={cursor != null ? fmt(valid[nearest(local, cursor)]?.localOmega, 3) : '—'}
+              unit="rad/s"
+            />
+            <Metric label="角加速度 α" value={results ? fmt(results.alpha, 4) : '—'} unit="rad/s²" />
+            <Metric label="拟合 R²" value={results ? results.r2.toFixed(5) : '—'} />
+            <Metric label="线加速度 a" value={fmt(force?.a, 4)} unit="m/s²" />
+            <Metric label="张力 T" value={fmt(force?.T, 4)} unit="N" />
+            <Metric label="力矩 τ" value={fmt(force?.tau, 6)} unit="N·m" />
+          </div>
         </aside>
       </div>
+      {results && (
+        <div className="panel chart-panel chart-deck">
+          {(slots < 4 || changing || results.warnings.length > 0 || compare) && (
+            <div className="bar deck-bar">
+              {slots === 1 && (
+                <div className="chart-tabs">
+                  {allCharts.map((c) => (
+                    <button key={c.id} aria-pressed={chart === c.id} onClick={() => setChart(c.id)}>
+                      {c.short}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {slots === 2 && (
+                <div className="chart-tabs">
+                  <button aria-pressed={chart < 2} onClick={() => setChart(0)}>
+                    ω · θ
+                  </button>
+                  <button aria-pressed={chart >= 2} onClick={() => setChart(2)}>
+                    残差 · α
+                  </button>
+                </div>
+              )}
+              {slots === 3 && (
+                <div className="chart-tabs">
+                  <button aria-pressed={chart !== 3} onClick={() => setChart(2)}>
+                    第 3 图：残差
+                  </button>
+                  <button aria-pressed={chart === 3} onClick={() => setChart(3)}>
+                    第 3 图：α
+                  </button>
+                </div>
+              )}
+              <div className="actions">
+                {changing && <span className="warning compact-warn">偏离匀加速，请核对区间</span>}
+                {results.warnings.map((w) => (
+                  <span className="warning compact-warn" key={w}>
+                    {w}
+                  </span>
+                ))}
+                {compare && (
+                  <span className="comparison compact-warn">
+                    对照 {compare.n} 点 · 差 {fmt(compare.mae)} rad
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          <div className="deck-grid" style={{ gridTemplateColumns: `repeat(${visibleCharts.length}, minmax(0, 1fr))` }}>
+            {visibleCharts.map((idx) => {
+              const cfg = allCharts[idx]
+              return (
+                <div className="deck-cell" key={cfg.id}>
+                  <Plot
+                    title={cfg.title}
+                    xLabel="t (s)"
+                    yLabel={cfg.yLabel}
+                    series={cfg.series}
+                    cursor={cursor}
+                    height={152}
+                    onSeek={(x) => seek(nearest(ts, t0 + x * slow))}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
       {saving && (
         <Modal title={prior ? '更新实验记录' : '存入实验记录'} close={() => setSaving(false)}>
           <p>

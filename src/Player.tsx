@@ -668,7 +668,7 @@ export function Player({
           style={{
             aspectRatio: viewW + '/' + viewH,
             width:
-              'min(100%, calc(' + (wide ? '75dvh' : 'min(52dvh, 480px)') + ' * ' + viewW / viewH + '))',
+              'min(100%, calc(' + (wide ? '75dvh' : 'min(42dvh, 390px)') + ' * ' + viewW / viewH + '))',
           }}
         >
           <div
