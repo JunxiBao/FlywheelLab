@@ -174,7 +174,9 @@ function Session({
         setCustomMarker(false)
       }
     }
-    setAction(manual ? 'manual' : '')
+    // A fresh suggestion is only a starting point: stay in click/drag mode so the user can place or
+    // fine-tune the reference point exactly where they want it.
+    setAction(manual ? 'manual' : keepMarker ? '' : 'marker')
     setAuto([])
     setError('')
     seek(start)

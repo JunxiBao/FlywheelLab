@@ -8,6 +8,7 @@ const N = 512
 const HALF = N >> 1
 const RAD = (Math.PI * 2) / N
 const SQRT_075 = Math.sqrt(0.75)
+const SQRT_N = Math.sqrt(N)
 const RINGS = [0.34, 0.41, 0.48, 0.55, 0.61, 0.67, 0.73, 0.79, 0.84, 0.89, 0.94]
 const RADIAL_STEPS = [-2, -1, 0, 1, 2]
 
@@ -165,6 +166,91 @@ export function rotationTracker(width: number, height: number, center: Point, r:
   const anchorSlot = makeSlot()
   const pingSlots: [Signature, Signature] = [makeSlot(), makeSlot()]
   let pingIdx = 0
+
+  // Real-domain unit-RMS band signals (anchor + current) used to re-rank correlation peaks with a
+  // truncated (outlier-robust) distance. Non-rigid content such as a static object seen through
+  // spoke windows then cannot out-vote the rigidly rotating features.
+  const anchorSig = Array.from({ length: bandsCount }, () => new Float32Array(N))
+  const nowSig = Array.from({ length: bandsCount }, () => new Float32Array(N))
+  const anchorHas = new Uint8Array(bandsCount)
+  const nowHas = new Uint8Array(bandsCount)
+  const bandWeight = new Float64Array(bandsCount)
+  const candBin = new Int32Array(8)
+  const candVal = new Float64Array(8)
+  const peakVals = new Float64Array(N + 4)
+  const TRUNC2 = 1.5 * 1.5
+
+  function toSignals(sig: Signature, dst: Float32Array[], has: Uint8Array) {
+    let pending = -1
+    for (let b = 0; b <= bandsCount; b++) {
+      const ok = b < bandsCount && sig[b].weight > 0.001
+      if (b < bandsCount) has[b] = ok ? 1 : 0
+      if (!ok) continue
+      if (pending < 0) {
+        pending = b
+        continue
+      }
+      const A = sig[pending]
+      const B = sig[b]
+      // Z_k = A_k + i B_k with Hermitian-extended spectra; IFFT gives a + i b.
+      fftRe[0] = 0
+      fftIm[0] = 0
+      for (let k = 1; k < HALF; k++) {
+        const nk = N - k
+        fftRe[k] = A.re[k] - B.im[k]
+        fftIm[k] = A.im[k] + B.re[k]
+        fftRe[nk] = A.re[k] + B.im[k]
+        fftIm[nk] = -A.im[k] + B.re[k]
+      }
+      fftRe[HALF] = A.re[HALF]
+      fftIm[HALF] = B.re[HALF]
+      fft(fftRe, fftIm, true)
+      const da = dst[pending]
+      const db = dst[b]
+      for (let j = 0; j < N; j++) {
+        da[j] = fftRe[j] * SQRT_N
+        db[j] = fftIm[j] * SQRT_N
+      }
+      pending = -1
+    }
+    if (pending >= 0) {
+      const A = sig[pending]
+      fftRe[0] = 0
+      fftIm[0] = 0
+      for (let k = 1; k < HALF; k++) {
+        fftRe[k] = A.re[k]
+        fftIm[k] = A.im[k]
+        fftRe[N - k] = A.re[k]
+        fftIm[N - k] = -A.im[k]
+      }
+      fftRe[HALF] = A.re[HALF]
+      fftIm[HALF] = 0
+      fft(fftRe, fftIm, true)
+      const da = dst[pending]
+      for (let j = 0; j < N; j++) da[j] = fftRe[j] * SQRT_N
+    }
+  }
+
+  // Truncated mean-square mismatch between the anchor and the current frame rotated by `shift` bins.
+  function robustCost(shift: number) {
+    let num = 0
+    let den = 0
+    for (let b = 0; b < bandsCount; b++) {
+      const w = bandWeight[b]
+      if (w <= 0 || !anchorHas[b] || !nowHas[b]) continue
+      const a = anchorSig[b]
+      const c = nowSig[b]
+      let loss = 0
+      for (let j = 0; j < N; j++) {
+        const e = a[j] - c[(j + shift) & (N - 1)]
+        const e2 = e * e
+        loss += e2 < TRUNC2 ? e2 : TRUNC2
+      }
+      num += (w * loss) / (N * TRUNC2)
+      den += w
+    }
+    return den > 0 ? num / den : 1
+  }
 
   // Follow only translation of the rim, keeping the measured radius locked.
   // Bilinear sub-pixel radial peaks + polarity lock + Huber IRLS reject spokes and occlusions.
@@ -487,10 +573,13 @@ export function rotationTracker(width: number, height: number, center: Point, r:
     const lumScale = chromaWeights > 2.2 ? 0.22 : chromaWeights > 0.8 ? 0.55 : 1
     outRe.fill(0)
     outIm.fill(0)
+    const record = !!saveHalfRe
     for (let b = 0; b < bandsCount; b++) {
       const baseW = ref[b].weight * now[b].weight
+      if (record) bandWeight[b] = 0
       if (baseW <= 0.001) continue
       const w = b % 3 === 0 ? baseW * lumScale : baseW
+      if (record) bandWeight[b] = w
       weights += w
       const ar = ref[b].re
       const ai = ref[b].im
@@ -596,8 +685,9 @@ export function rotationTracker(width: number, height: number, center: Point, r:
   let accel = 0
   let seen = 0
   let missed = 0
+  let skipLast = false
 
-  return (pixels: Uint8ClampedArray, t: number) => {
+  const track = (pixels: Uint8ClampedArray, t: number) => {
     settle(pixels, seen === 0)
     const target = !anchor ? anchorSlot : pingSlots[pingIdx]
     const now = signature(pixels, target)
@@ -605,6 +695,7 @@ export function rotationTracker(width: number, height: number, center: Point, r:
     if (!anchor || !last) {
       if (!hasDetail(now)) throw new VisionError('轮面没有足够的明暗细节，请检查轮缘或改用手动逐帧。')
       anchor = now
+      toSignals(now, anchorSig, anchorHas)
     } else {
       const dt = t - lastTime
       if (!(dt > 0)) return null
@@ -614,7 +705,7 @@ export function rotationTracker(width: number, height: number, center: Point, r:
         missed++
         return null
       }
-      const okL = correlateAll(last, now, lastCrossRe, lastCrossIm, angleRad)
+      const okL = !skipLast && correlateAll(last, now, lastCrossRe, lastCrossIm, angleRad)
       const gapRatio = lastDt > 0 ? dt / lastDt : 1
       const accelTerm =
         seen >= 3 && missed === 0 && gapRatio <= 2.2 ? Math.max(-0.45, Math.min(0.45, 0.5 * accel * dt * dt)) : 0
@@ -628,15 +719,51 @@ export function rotationTracker(width: number, height: number, center: Point, r:
       const range = Math.min(HALF, Math.ceil(rangeRad / RAD))
       let best = -Infinity
       let bin = estimate
-      for (let i = estimate - range; i <= estimate + range; i++) {
+      const lo = estimate - range
+      const hi = estimate + range
+      for (let i = lo; i <= hi; i++) {
         const idx = ((i % N) + N) % N
         const c = okL ? 0.72 * anchorCrossRe[idx] + 0.28 * lastCrossRe[idx] : anchorCrossRe[idx]
         const distRad = Math.abs(i - predictedBin) * RAD
         const penalty = seen < 2 ? 0.015 * distRad : (0.28 * distRad * distRad) / (1 + 0.35 * distRad * distRad)
         const v = c - penalty
+        peakVals[i - lo + 1] = v
         if (v > best) {
           bin = i
           best = v
+        }
+      }
+      peakVals[0] = -Infinity
+      peakVals[hi - lo + 2] = -Infinity
+      // Re-rank the strongest local correlation peaks with an outlier-robust rigid-motion cost.
+      let cands = 0
+      for (let i = lo; i <= hi; i++) {
+        const v = peakVals[i - lo + 1]
+        if (v < best - 0.45 || v < peakVals[i - lo] || v < peakVals[i - lo + 2]) continue
+        if (cands < 8) {
+          candBin[cands] = i
+          candVal[cands++] = v
+        } else {
+          let worst = 0
+          for (let q = 1; q < 8; q++) if (candVal[q] < candVal[worst]) worst = q
+          if (v > candVal[worst]) {
+            candBin[worst] = i
+            candVal[worst] = v
+          }
+        }
+      }
+      if (cands > 1) {
+        toSignals(now, nowSig, nowHas)
+        let bestTotal = Infinity
+        for (let q = 0; q < cands; q++) {
+          const i = candBin[q]
+          const distRad = Math.abs(i - predictedBin) * RAD
+          const penalty = seen < 2 ? 0.015 * distRad : (0.28 * distRad * distRad) / (1 + 0.35 * distRad * distRad)
+          const total = robustCost(((i % N) + N) % N) + 0.6 * penalty - 0.15 * (candVal[q] + penalty)
+          if (total < bestTotal) {
+            bestTotal = total
+            bin = i
+          }
         }
       }
       let idx = ((bin % N) + N) % N
@@ -705,6 +832,7 @@ export function rotationTracker(width: number, height: number, center: Point, r:
     seen++
     last = now
     lastTime = t
+    skipLast = false
     const theta = initial + angleRad
     return {
       x: center.x + radius * Math.cos(theta),
@@ -714,4 +842,16 @@ export function rotationTracker(width: number, height: number, center: Point, r:
       quality,
     }
   }
+
+  // Let an independent estimator (colored marker) re-seat the rotation state after a wrong-branch jump.
+  // `thetaMath` is the absolute counter-clockwise angle (y up) of the reference point.
+  const resync = (thetaMath: number) => {
+    const d = thetaMath - initial - angleRad
+    angleRad += Math.atan2(Math.sin(d), Math.cos(d))
+    omega = 0
+    accel = 0
+    missed = 0
+    skipLast = true
+  }
+  return Object.assign(track, { resync })
 }

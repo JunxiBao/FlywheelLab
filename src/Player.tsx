@@ -99,6 +99,7 @@ export function Player({
     t = stamps[frame] ?? 0
   const [hovered, setHovered] = useState<HandleKind | null>(null)
   const [dragging, setDragging] = useState<HandleKind | null>(null)
+  const [selected, setSelected] = useState<HandleKind | null>(null)
   const dragRef = useRef<{
     kind: HandleKind
     pointerId: number
@@ -310,6 +311,35 @@ export function Player({
     }
     return cleanup
   }, [ready, stamps, paused, paused ? frame : -1, rate])
+  // Arrow keys nudge the last-touched handle by 1 video pixel (Shift = 5) for pixel-exact centring.
+  useEffect(() => {
+    if (!dragEnabled || !onDrag) return
+    function key(e: KeyboardEvent) {
+      const sel = selected ?? (marker ? 'marker' : null)
+      if (!sel || e.metaKey || e.ctrlKey || e.altKey) return
+      const target = e.target as HTMLElement | null
+      if (target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return
+      const dxKey = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+      const dyKey = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+      if (!dxKey && !dyKey) return
+      const step = e.shiftKey ? 5 : 1
+      const clampX = (v: number) => Math.max(0, Math.min(w - 1, v))
+      const clampY = (v: number) => Math.max(0, Math.min(h - 1, v))
+      if (sel === 'marker' && marker) {
+        e.preventDefault()
+        onDrag!('marker', { x: clampX(marker.x + dxKey * step), y: clampY(marker.y + dyKey * step) }, true)
+      } else if (sel === 'center' && center) {
+        e.preventDefault()
+        onDrag!('center', { x: clampX(center.x + dxKey * step), y: clampY(center.y + dyKey * step) }, true)
+      } else if (sel === 'rim' && wheel && center) {
+        e.preventDefault()
+        const grow = (dxKey > 0 || dyKey < 0 ? 1 : -1) * step
+        onDrag!('rim', { x: center.x, y: center.y - Math.max(1, wheel.r + grow) }, true)
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [dragEnabled, onDrag, selected, marker, center, wheel, w, h])
   function toggle() {
     if (!paused) {
       video.current?.pause()
@@ -359,6 +389,7 @@ export function Player({
     dragRef.current = { kind, pointerId: e.pointerId, viewport: { viewW, viewH, x0, y0 } }
     setDragging(kind)
     setHovered(kind)
+    setSelected(kind)
     suppressClick.current = true
     onDrag(kind, pt, false)
   }
@@ -616,7 +647,7 @@ export function Player({
                   ? '松开完成轴心微调'
                   : dragging === 'rim'
                     ? '松开完成轮缘微调'
-                    : '可直接在画面上拖拽轴心、轮缘或圆圈微调')}
+                    : '可拖拽轴心、轮缘或圆圈微调，选中后方向键 1 px 微调（Shift 5 px）')}
           </div>
         )}
       </div>

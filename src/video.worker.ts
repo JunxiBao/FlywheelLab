@@ -9,7 +9,7 @@ import {
   type InputVideoTrack,
 } from 'mediabunny'
 import { markerTracker, VisionError } from './vision'
-import { rotationTracker } from './rotation'
+import { hybridTracker } from './hybrid'
 import type { Point, Sample, VideoJob } from './video'
 
 const unsupported = '无法解码此视频。请使用新版 Chrome、Safari 或 Edge 打开，并将视频转为 H.264 编码的 MP4。'
@@ -66,7 +66,7 @@ async function analyze(track: InputVideoTrack, { center, marker, start, end, rad
     pixels: Uint8ClampedArray,
     t: number,
   ) => (Point & { quality: number; dx?: number; dy?: number }) | null = rim
-    ? rotationTracker(width, height, project(center), rimScaled, project(marker))
+    ? hybridTracker(width, height, project(center), rimScaled, project(marker))
     : markerTracker(width, height, project(center), project(marker))
 
   const fullCanvas = new OffscreenCanvas(fullW, fullH)
@@ -78,8 +78,10 @@ async function analyze(track: InputVideoTrack, { center, marker, start, end, rad
   const from = Math.max(0, (packet?.timestamp ?? start) - epsilon)
   const samples: Sample[] = []
   let previousProgress = -1
-  let displayRadius = radius
-  let snappedRadius = false
+  // Report positions on the user's exact reference radius, anchored so the first frame lands precisely on
+  // the point the user clicked (colored-blob mode measures the blob's own centroid internally).
+  const clickAngle = Math.atan2(marker.y - center.y, marker.x - center.x)
+  let angleOffset: number | null = null
   let useBitmap = typeof createImageBitmap === 'function'
 
   function drawFullFrame(source: CanvasImageSource, srcW: number, srcH: number, rot: number, flp: boolean) {
@@ -152,15 +154,13 @@ async function analyze(track: InputVideoTrack, { center, marker, start, end, rad
       if (point) {
         const px = ((point.x + sx) * w) / fullW
         const py = ((point.y + sy) * h) / fullH
-        if (!rim && !snappedRadius) {
-          displayRadius = Math.hypot(px - center.x, py - center.y)
-          snappedRadius = true
-        }
-        const theta = Math.atan2(py - center.y, px - center.x)
+        const measured = Math.atan2(py - center.y, px - center.x)
+        if (angleOffset === null) angleOffset = rim ? 0 : clickAngle - measured
+        const theta = measured + angleOffset
         samples.push({
           t,
-          x: center.x + displayRadius * Math.cos(theta),
-          y: center.y + displayRadius * Math.sin(theta),
+          x: center.x + radius * Math.cos(theta),
+          y: center.y + radius * Math.sin(theta),
           quality: point.quality,
           dx: ((point.dx ?? 0) * w) / fullW,
           dy: ((point.dy ?? 0) * h) / fullH,
