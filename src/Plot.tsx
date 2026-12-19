@@ -9,6 +9,7 @@ type PlotProps = {
   yLabel: string
   series: Series[]
   cursor?: number
+  height?: number
   onSeek?: (x: number) => void
 }
 
@@ -16,9 +17,8 @@ const paper = '#ffffff',
   grid = '#eceef0',
   ink = '#1f1f1f',
   muted = '#5f6368'
-const height = 211,
-  top = 13,
-  bottom = height - 45
+const defaultHeight = 211,
+  top = 13
 const font = "'Google Sans Flex', 'Google Sans', 'Inter Variable', 'PingFang SC', -apple-system, sans-serif"
 const digits = "'IBM Plex Mono', ui-monospace, monospace"
 
@@ -54,7 +54,7 @@ function axis(values: number[], n: number, margin: number) {
   return { min, max, lo, hi, ticks, labelWidth }
 }
 
-async function exportPlot(svg: SVGSVGElement, title: string, series: Series[]) {
+async function exportPlot(svg: SVGSVGElement, title: string, series: Series[], height: number) {
   const copy = svg.cloneNode(true) as SVGSVGElement
   copy.querySelector('[data-overlay]')?.remove()
   const width = copy.viewBox.baseVal.width
@@ -114,7 +114,8 @@ function precise(n: number) {
   return String(Number(n.toPrecision(6)))
 }
 
-export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProps) {
+export function Plot({ title, xLabel, yLabel, series, cursor, height = defaultHeight, onSeek }: PlotProps) {
+  const bottom = height - 42
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const svg = useRef<SVGSVGElement>(null)
   const [width, setWidth] = useState(480)
@@ -228,7 +229,7 @@ export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProp
   const download = async () => {
     setFailed(false)
     try {
-      await exportPlot(svg.current!, title, clean)
+      await exportPlot(svg.current!, title, clean, height)
     } catch {
       setFailed(true)
     }

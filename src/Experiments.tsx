@@ -9,7 +9,6 @@ import {
   FlaskConical,
   Plus,
   Printer,
-  ScanLine,
 } from 'lucide-react'
 import { Field, Metric, Modal, Parameters } from './Fields'
 import {
@@ -205,17 +204,27 @@ export function Records(props: Props) {
   const close = () => setActive(null)
   return (
     <div className="xp-wrap">
-      <div className="page-title">
-        <h1>实验记录</h1>
+      <div className="bar xp-toolbar">
+        <Source
+          sim={sim}
+          setSim={(v) => {
+            setGroup(null)
+            close()
+            props.setSim(v)
+          }}
+        />
         <div className="actions">
-          <Source
-            sim={sim}
-            setSim={(v) => {
-              setGroup(null)
-              close()
-              props.setSim(v)
-            }}
-          />
+          {fit && (
+            <button onClick={() => go(3)}>
+              <ChartNoAxesCombined />
+              数据分析
+              <ChevronRight />
+            </button>
+          )}
+          <button disabled={!rows.length} onClick={() => saveTrials(rows)}>
+            <FileSpreadsheet />
+            CSV
+          </button>
           {!sim && (
             <button className="primary" onClick={() => setActive('new')}>
               <Plus />
@@ -224,81 +233,33 @@ export function Records(props: Props) {
           )}
         </div>
       </div>
-      <div className="panel xp-progress">
-        <div className="bar">
-          <h2>{sim ? '模拟进度 · 只读' : '采集进度'}</h2>
-          <div className="xp-stats">
-            <b>{pts.length}</b> 次有效　<b>{done}</b> / 5 档达标
-          </div>
-        </div>
-        <div className="xp-groups">
-          {masses.map(([m, count]) => (
-            <button key={m} aria-pressed={filter === m} onClick={() => setGroup(filter === m ? null : m)}>
-              <span>
-                <strong>{m} g</strong>
-                <small>{count} / 3</small>
-              </span>
-              <span className="xp-ticks">
-                {[0, 1, 2].map((i) => (
-                  <i key={i} className={count > i ? 'xp-ok' : ''} />
-                ))}
-              </span>
-            </button>
-          ))}
-          {Array.from({ length: Math.max(0, 5 - masses.length) }, (_, i) => (
-            <div key={'empty' + i} className="xp-empty-group">
-              <span>
-                待测质量 {masses.length + i + 1}
-                <small>0 / 3</small>
-              </span>
-              <span className="xp-ticks">
-                <i />
-                <i />
-                <i />
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="bar">
-          <span className="hint">
-            {sim
-              ? '合成数据仅用于演示，未计入我的实验。'
-              : done >= 5
-                ? '已满足五档质量各三次的采集要求。'
-                : '至少 5 种悬挂质量，每种 3 次有效重复。'}
-          </span>
-          {fit ? (
-            <button onClick={() => go(3)}>
-              <ChartNoAxesCombined />
-              查看拟合
-              <ChevronRight />
-            </button>
-          ) : (
-            <button onClick={() => go(0)}>
-              <ScanLine />
-              视频分析
-            </button>
-          )}
-        </div>
-      </div>
       <div className="panel xp-records">
-        <div className="bar xp-head">
-          <div className="actions">
-            <h2>
-              {filter !== null ? filter + ' g' : '全部试次'}{' '}
-              <span className="mono">{visible.length}</span>
-            </h2>
-            {filter !== null && (
-              <button className="ghost" onClick={() => setGroup(null)}>
-                清除筛选
+        {masses.length > 0 && (
+          <div className="bar xp-head">
+            <div className="actions xp-filters">
+              <button
+                className="compact-btn"
+                aria-pressed={filter === null}
+                onClick={() => setGroup(null)}
+              >
+                全部 {rows.length}
               </button>
-            )}
+              {masses.map(([m, count]) => (
+                <button
+                  key={m}
+                  className="compact-btn"
+                  aria-pressed={filter === m}
+                  onClick={() => setGroup(filter === m ? null : m)}
+                >
+                  {m} g <span className="mono">{count}</span>
+                </button>
+              ))}
+            </div>
+            <span className="xp-stats">
+              <b>{pts.length}</b> 有效 · <b>{done}</b> / 5 档
+            </span>
           </div>
-          <button disabled={!rows.length} onClick={() => saveTrials(rows)}>
-            <FileSpreadsheet />
-            全部 CSV
-          </button>
-        </div>
+        )}
         {rows.length ? (
           <div className="xp-scroll">
             <table>
@@ -401,7 +362,7 @@ export function Records(props: Props) {
 
 export function Analysis({ sim, setSim, lab, go }: Props) {
   const rows = sim ? demoRows : lab.rows
-  const { pts, fit, done, masses } = summarize(rows)
+  const { pts, fit, done } = summarize(rows)
   const theory = sim ? 0.00185 : lab.parts.reduce((s, p) => s + partI(p), 0)
   const comparable = theory > 0 && Number.isFinite(theory)
   const bounds = [0, pts.reduce((s, p) => Math.max(s, p.x), 0)]
@@ -410,10 +371,9 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
   const warn = fit && (fit.slope <= 0 || fit.intercept < 0)
   return (
     <div className="xp-wrap xp-report">
-      <div className="page-title">
-        <h1>数据分析</h1>
+      <div className="bar xp-toolbar">
+        <Source sim={sim} setSim={setSim} />
         <div className="actions">
-          <Source sim={sim} setSim={setSim} />
           <button onClick={() => saveTrials(rows)} disabled={!rows.length}>
             <FileSpreadsheet />
             CSV
@@ -427,16 +387,6 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
       <div className="xp-print-only">
         Flywheel Lab · {sim ? '模拟数据' : '整机转动惯量实验'} ·{' '}
         {new Date().toLocaleDateString('zh-CN')}
-      </div>
-      <div className="bar xp-context">
-        <div>
-          {sim && <span className="tag">模拟数据</span>} {pts.length} 次有效 · {masses.length} 档质量 ·{' '}
-          {done} 档达标 · {rows.length - pts.length} 次未纳入
-        </div>
-        <button className="ghost" onClick={() => go(2)}>
-          实验记录
-          <ArrowUpRight />
-        </button>
       </div>
       {!fit ? (
         <div className="panel xp-empty">

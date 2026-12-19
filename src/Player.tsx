@@ -668,7 +668,7 @@ export function Player({
           style={{
             aspectRatio: viewW + '/' + viewH,
             width:
-              'min(100%, calc(' + (wide ? '75dvh' : 'min(59dvh, 576px)') + ' * ' + viewW / viewH + '))',
+              'min(100%, calc(' + (wide ? '75dvh' : 'min(52dvh, 480px)') + ' * ' + viewW / viewH + '))',
           }}
         >
           <div
@@ -951,7 +951,6 @@ export function Player({
         </div>
       </div>
       <div className="clip bar">
-        <span>分析区间</span>
         <div className="actions">
           <button
             title="以当前帧为起点"
@@ -964,7 +963,7 @@ export function Player({
           <button className="ghost mono" title="跳至起点" onClick={() => step(start)}>
             {(stamps[start] ?? 0).toFixed(3)}
           </button>
-          <em>至</em>
+          <em>–</em>
           <button className="ghost mono" title="跳至终点" onClick={() => step(end)}>
             {(stamps[end] ?? 0).toFixed(3)}
           </button>

@@ -17,9 +17,17 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
   const ratio = part.ro ? Math.min(1, part.ri / part.ro) : 0.32
   const offset = part.ro ? Math.min(100, (part.d / part.ro) * 120) : 0
   return (
-    <>
-      <div className="page-title">
-        <h1>理论模型</h1>
+    <div className="theory-wrap">
+      <div className="bar xp-toolbar">
+        <div className="components">
+          {parts.map((p, i) => (
+            <button key={i} aria-pressed={i === index} onClick={() => setActive(i)}>
+              <CircleDot />
+              {p.name || '未命名组件'}
+              <span className="mono">{fmt(partI(p), 8)}</span>
+            </button>
+          ))}
+        </div>
         <button
           className="primary"
           onClick={() => {
@@ -32,15 +40,6 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
           <Plus />
           添加组件
         </button>
-      </div>
-      <div className="components">
-        {parts.map((p, i) => (
-          <button key={i} aria-pressed={i === index} onClick={() => setActive(i)}>
-            <CircleDot />
-            {p.name || '未命名组件'}
-            <span className="mono">{fmt(partI(p), 8)}</span>
-          </button>
-        ))}
       </div>
       <div className="workbench theory">
         <div className="diagram panel">
@@ -110,7 +109,6 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
             <Field label="外半径 Rₒ" unit="mm" {...prop('ro')} />
             <Field label="内半径 Rᵢ" optional unit="mm" {...prop('ri')} />
           </div>
-          <p className="hint">实心圆盘 Rᵢ = 0，同轴 d = 0</p>
           {part.ri > part.ro && <div className="warning">内半径不能超过外半径。</div>}
           <div className="rule" />
           <div className="bar">
@@ -119,10 +117,7 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
         </div>
       </div>
       <div className="bar theory-total">
-        <div>
-          <h2>整机理论转动惯量</h2>
-          <p className="hint">共 {parts.length} 项</p>
-        </div>
+        <h2>整机理论转动惯量</h2>
         <strong className="mono">
           {Number.isFinite(total) ? fmt(total, 8) + ' kg·m²' : '参数待补全'}
         </strong>
@@ -131,6 +126,6 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
           <ArrowRight />
         </button>
       </div>
-    </>
+    </div>
   )
 }

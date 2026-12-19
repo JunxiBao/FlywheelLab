@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import {
-  Aperture,
   Scan,
   CircleDot,
   Crosshair,
@@ -13,7 +12,6 @@ import {
   Undo2,
   RotateCcw,
   Plus,
-  SlidersHorizontal,
   Ban,
   Film,
 } from 'lucide-react'
@@ -79,6 +77,7 @@ export function Tracker(props: Props) {
   }
   return (
     <div
+      className="tracker-root"
       hidden={!props.active}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -86,39 +85,24 @@ export function Tracker(props: Props) {
         if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0])
       }}
     >
-      <div className="page-title">
-        <div className="actions heading">
-          <h1>视频分析</h1>
-          <span className="filename">
-            <FileVideo />
-            {clip.file?.name ?? 'Flywheel.mp4'}
-          </span>
-        </div>
-        <div className="actions">
-          {!clip.demo && (
-            <button onClick={() => load(null)}>
-              <Film />
-              示例
-            </button>
-          )}
-          <button className="primary" onClick={() => input.current?.click()}>
-            <Upload />
-            导入视频
-          </button>
-          <input
-            type="file"
-            ref={input}
-            accept="video/*,.mov,.mp4,.webm"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) load(f)
-              e.target.value = ''
-            }}
-          />
-        </div>
-      </div>
-      <Session key={clip.id} {...props} clip={clip} />
+      <input
+        type="file"
+        ref={input}
+        accept="video/*,.mov,.mp4,.webm"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) load(f)
+          e.target.value = ''
+        }}
+      />
+      <Session
+        key={clip.id}
+        {...props}
+        clip={clip}
+        onImport={() => input.current?.click()}
+        onDemo={() => load(null)}
+      />
     </div>
   )
 }
@@ -128,7 +112,9 @@ function Session({
   active,
   records,
   clip: { demo, file: initial },
-}: Props & { clip: Clip }) {
+  onImport,
+  onDemo,
+}: Props & { clip: Clip; onImport: () => void; onDemo: () => void }) {
   const [file, setFile] = useState(initial)
   const [ts, setTs] = useState<number[]>([])
   const [paused, setPaused] = useState(true)
@@ -398,220 +384,228 @@ function Session({
       : undefined
   }, [auto, clicks, center])
   return (
-    <>
+    <div className="cockpit">
       {error && (
-        <div role="alert" className="warning">
+        <div role="alert" className="warning cockpit-alert">
           {error}
         </div>
       )}
-      <div className="workbench">
-        <Player
-          {...{
-            file,
-            demo,
-            frame,
-            start,
-            end,
-            center,
-            onDetect,
-            marker: manual ? null : marker,
-            samples,
-            prompt,
-            mark,
-            trim,
-            paused,
-            setPaused,
-            setError,
-            setFrame,
-          }}
-          canDrag={!busy && !manual}
-          dragTarget={action === 'center' || action === 'marker' ? action : null}
-          onDrag={drag}
-          stamps={ts}
-        />
-        <aside className="inspector panel">
-          <div className="bar">
-            <h2>
-              <SlidersHorizontal />
-              分析设置
-            </h2>
-            {!!placed && (
-              <span className="mint">
-                <Check />
-                {placed} 帧
+      <div className="cockpit-grid">
+        <div className="cockpit-left">
+          <Player
+            {...{
+              file,
+              demo,
+              frame,
+              start,
+              end,
+              center,
+              onDetect,
+              marker: manual ? null : marker,
+              samples,
+              prompt,
+              mark,
+              trim,
+              paused,
+              setPaused,
+              setError,
+              setFrame,
+            }}
+            canDrag={!busy && !manual}
+            dragTarget={action === 'center' || action === 'marker' ? action : null}
+            onDrag={drag}
+            stamps={ts}
+          />
+          <div className="metrics track-metrics">
+            <Metric
+              label="角速度 ω"
+              value={cursor != null ? fmt(valid[nearest(local, cursor)]?.localOmega, 3) : '—'}
+              unit="rad/s"
+            />
+            <Metric label="角加速度 α" value={results ? fmt(results.alpha, 4) : '—'} unit="rad/s²" />
+            <Metric label="线加速度 a" value={fmt(force?.a, 4)} unit="m/s²" />
+            <Metric label="张力 T" value={fmt(force?.T, 4)} unit="N" />
+            <Metric label="力矩 τ" value={fmt(force?.tau, 6)} unit="N·m" />
+            <Metric label="拟合 R²" value={results ? results.r2.toFixed(5) : '—'} />
+          </div>
+        </div>
+        <aside className="cockpit-right">
+          <div className="inspector panel">
+            <div className="bar compact-top">
+              <span className="filename" title={file?.name ?? 'Flywheel.mp4'}>
+                <FileVideo />
+                {file?.name ?? 'Flywheel.mp4'}
               </span>
-            )}
-          </div>
-          <div className="segmented">
-            {[false, true].map((b) => (
+              <div className="actions">
+                {!demo && (
+                  <button className="compact-btn" onClick={onDemo}>
+                    <Film />
+                    示例
+                  </button>
+                )}
+                <button className="primary compact-btn" onClick={onImport}>
+                  <Upload />
+                  导入视频
+                </button>
+              </div>
+            </div>
+            <div className="bar">
+              <div className="segmented" style={{ flex: 1 }}>
+                {[false, true].map((b) => (
+                  <button
+                    key={+b}
+                    disabled={busy}
+                    aria-pressed={manual === b}
+                    onClick={() => {
+                      if (b === manual) return
+                      setError('')
+                      setManual(b)
+                      setAction(!center ? 'center' : b ? 'manual' : !marker ? 'marker' : '')
+                      seek(start)
+                    }}
+                  >
+                    {b ? <MousePointer2 /> : <Scan />}
+                    {b ? '手动逐帧' : '自动追踪'}
+                  </button>
+                ))}
+              </div>
+              {!!placed && (
+                <span className="mint">
+                  <Check />
+                  {placed} 帧
+                </span>
+              )}
+            </div>
+            <div className="pickers two-col">
               <button
-                key={+b}
-                disabled={busy}
-                aria-pressed={manual === b}
-                onClick={() => {
-                  if (b === manual) return
-                  setError('')
-                  setManual(b)
-                  setAction(!center ? 'center' : b ? 'manual' : !marker ? 'marker' : '')
-                  seek(start)
-                }}
-              >
-                {b ? <MousePointer2 /> : <Scan />}
-                {b ? '手动逐帧' : '自动追踪'}
-              </button>
-            ))}
-          </div>
-          <div className="pickers">
-            <button
-              disabled={busy || !ts.length}
-              aria-pressed={action === 'center'}
-              onClick={() => {
-                seek(start)
-                setAction('center')
-              }}
-            >
-              <Crosshair />
-              旋转中心<span>{coords(center)}</span>
-              <ChevronRight />
-            </button>
-            {manual ? (
-              <button
-                disabled={busy || !clicks.length}
-                onClick={() => {
-                  seek(nearest(ts, clicks.at(-1)!.t))
-                  setClicks(clicks.slice(0, -1))
-                }}
-              >
-                <Undo2 />
-                撤销上一点<span>{clicks.length} 点</span>
-              </button>
-            ) : (
-              <button
-                disabled={busy || !ts.length || !center}
-                aria-pressed={action === 'marker'}
+                disabled={busy || !ts.length}
+                aria-pressed={action === 'center'}
                 onClick={() => {
                   seek(start)
-                  setAction('marker')
+                  setAction('center')
                 }}
               >
-                <CircleDot className="green" />
-                彩色标记
-                <span>{coords(marker)}</span>
-                <ChevronRight />
+                <Crosshair />
+                中心<span>{coords(center)}</span>
               </button>
+              {manual ? (
+                <button
+                  disabled={busy || !clicks.length}
+                  onClick={() => {
+                    seek(nearest(ts, clicks.at(-1)!.t))
+                    setClicks(clicks.slice(0, -1))
+                  }}
+                >
+                  <Undo2 />
+                  撤销<span>{clicks.length} 点</span>
+                </button>
+              ) : (
+                <button
+                  disabled={busy || !ts.length || !center}
+                  aria-pressed={action === 'marker'}
+                  onClick={() => {
+                    seek(start)
+                    setAction('marker')
+                  }}
+                >
+                  <CircleDot className="green" />
+                  标记<span>{coords(marker)}</span>
+                </button>
+              )}
+            </div>
+            <div className="params-row">
+              <Parameters s={s} change={(v) => (demo ? setConfig(v) : update({ setup: v }))} />
+              <div className="slow">
+                <Field label="慢放倍数" unit="×" value={slow} onChange={setSlow} />
+              </div>
+            </div>
+            {!slow && <p className="warning compact-warn">原速填 1，慢放 4 倍填 4。</p>}
+            {results && !force && (
+              <p className="warning compact-warn">请填写有效的悬挂质量与绕线半径。</p>
             )}
+            <div className="actions run-row">
+              {manual ? (
+                <span className="hint">已标 {clicks.length} 帧（至少 3 帧）</span>
+              ) : busy ? (
+                <button className="primary block" onClick={cancel}>
+                  <Ban />
+                  停止 · {Math.round(progress * 100)}%
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  style={{ flex: 1 }}
+                  disabled={!file || !ts.length || !center || !marker || !slow}
+                  onClick={() => void analyze(file!, center!, marker!, ts[start], ts[end])}
+                >
+                  {auto.length ? <RotateCcw /> : <Scan />}
+                  {auto.length ? '重新追踪' : '开始追踪'}
+                </button>
+              )}
+              {trace && auto.length + clicks.length > 0 && (
+                <>
+                  <button
+                    className="icon"
+                    title="导出逐帧 CSV"
+                    aria-label="导出逐帧 CSV"
+                    onClick={() => saveTrace(file!.name, trace)}
+                  >
+                    <FileDown />
+                  </button>
+                  {demo ? (
+                    <button onClick={() => records(true)}>
+                      示例记录
+                      <ChevronRight />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        setNote(prior?.note ?? '')
+                        setSaving(true)
+                      }}
+                      disabled={!ok}
+                    >
+                      {prior ? <RotateCcw /> : <Plus />}
+                      {prior ? '更新' : '存入'}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-          <div className="slow">
-            <Field label="慢放倍数" unit="×" value={slow} onChange={setSlow} />
-          </div>
-          <div className="rule" />
-          <h2>
-            <Aperture />
-            实验参数
-          </h2>
-          <Parameters s={s} change={(v) => (demo ? setConfig(v) : update({ setup: v }))} />
-          {!slow && <p className="warning">原速录像填 1，慢放 4 倍填 4。</p>}
-          {results && !force && (
-            <p className="warning">检查悬挂质量、绕线半径及滑轮参数，驱动端张力须为正。</p>
-          )}
-          {manual ? (
-            <p className="hint">已标 {clicks.length} 帧，至少 3 帧。相邻点转角须小于半圈。</p>
-          ) : busy ? (
-            <button className="primary block" onClick={cancel}>
-              <Ban />
-              停止分析 · {Math.round(progress * 100)}%
-            </button>
-          ) : (
-            <button
-              className="primary block"
-              disabled={!file || !ts.length || !center || !marker || !slow}
-              onClick={() => void analyze(file!, center!, marker!, ts[start], ts[end])}
-            >
-              {auto.length ? <RotateCcw /> : <Scan />}
-              {auto.length ? '重新追踪' : '开始追踪'}
-            </button>
+          {results && (
+            <div className="panel chart-panel cockpit-chart">
+              <div className="chart-tabs">
+                {['ω', 'θ', '残差', 'α'].map((v, i) => (
+                  <button key={i} aria-pressed={chart === i} onClick={() => setChart(i)}>
+                    {v}
+                  </button>
+                ))}
+              </div>
+              {changing && <div className="warning compact-warn">偏离匀加速，请核对区间。</div>}
+              {results.warnings.map((w) => (
+                <div className="warning compact-warn" key={w}>
+                  {w}
+                </div>
+              ))}
+              {compare && (
+                <div className="comparison compact-warn">
+                  对照 {compare.n} 点 · 差 {fmt(compare.mae)} rad
+                </div>
+              )}
+              <Plot
+                title={['角速度 ω(t)', '角位置 θ(t)', '拟合残差', '角加速度 α(t)'][chart]}
+                xLabel="t (s)"
+                yLabel={['ω (rad/s)', 'θ (rad)', 'Δθ (rad)', 'α (rad/s²)'][chart]}
+                series={series}
+                cursor={cursor}
+                height={188}
+                onSeek={(x) => seek(nearest(ts, t0 + x * slow))}
+              />
+            </div>
           )}
         </aside>
       </div>
-      {results && (
-        <div className="metrics track-metrics">
-          <Metric
-            label="当前角速度 ω"
-            value={cursor != null ? fmt(valid[nearest(local, cursor)]?.localOmega, 3) : '—'}
-            unit="rad/s"
-          />
-          <Metric label="拟合角加速度 α" value={fmt(results.alpha, 4)} unit="rad/s²" />
-          <Metric label="线加速度 a" value={fmt(force?.a, 4)} unit="m/s²" />
-          <Metric label="驱动端张力 T" value={fmt(force?.T, 4)} unit="N" />
-          <Metric label="施加力矩 τ" value={fmt(force?.tau, 6)} unit="N·m" />
-          <Metric label="拟合优度 R²" value={results.r2.toFixed(5)} />
-        </div>
-      )}
-      {changing && (
-        <div className="warning">角位置偏离匀加速模型，请核对驱动区间。</div>
-      )}
-      {results?.warnings.map((s) => (
-        <div className="warning" key={s}>
-          {s}
-        </div>
-      ))}
-      {compare && (
-        <div className="comparison">
-          自动与手动对照 · {compare.n} 点 · 平均差 {fmt(compare.mae)} rad{' '}
-          {handFit && autoFit && ' · |Δα| = ' + fmt(Math.abs(handFit.alpha - autoFit.alpha)) + ' rad/s²'}
-        </div>
-      )}
-      {results && (
-        <div className="panel chart-panel">
-          <div className="bar chart-head">
-            <div className="chart-tabs">
-              {['角速度 ω', '角位置 θ', '拟合残差', '角加速度 α'].map((v, i) => (
-                <button key={i} aria-pressed={chart === i} onClick={() => setChart(i)}>
-                  {v}
-                </button>
-              ))}
-            </div>
-            {trace && auto.length + clicks.length > 0 && (
-              <div className="actions">
-                <button onClick={() => saveTrace(file!.name, trace)}>
-                  <FileDown />
-                  CSV
-                </button>
-                {demo ? (
-                  <button onClick={() => records(true)}>
-                    示例记录
-                    <ChevronRight />
-                  </button>
-                ) : (
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      setNote(prior?.note ?? '')
-                      setSaving(true)
-                    }}
-                    disabled={!ok}
-                  >
-                    {prior ? <RotateCcw /> : <Plus />}
-                    {prior ? '更新记录' : '存入记录'}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-          <Plot
-            title={['角速度随时间变化', '角位置与二次拟合', '角位置残差', '角加速度随时间变化'][chart]}
-            xLabel="时间 t (s)"
-            yLabel={['ω (rad/s)', 'θ (rad)', 'Δθ (rad)', 'α (rad/s²)'][chart]}
-            series={series}
-            cursor={cursor}
-            onSeek={(x) => seek(nearest(ts, t0 + x * slow))}
-          />
-          <div className="formula mono">
-            θ(t) = {fmt(results.theta0)} + ({fmt(results.omega0)})t + ({fmt(results.alpha / 2)}
-            )t²
-          </div>
-        </div>
-      )}
       {saving && (
         <Modal title={prior ? '更新实验记录' : '存入实验记录'} close={() => setSaving(false)}>
           <p>
@@ -636,6 +630,6 @@ function Session({
           </button>
         </Modal>
       )}
-    </>
+    </div>
   )
 }

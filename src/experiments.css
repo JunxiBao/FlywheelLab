@@ -1,8 +1,16 @@
 .xp-wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 14px;
   min-width: 0;
+}
+.xp-toolbar {
+  gap: 10px;
+}
+.xp-filters button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 540;
 }
 .xp-wrap .page-title {
   margin-bottom: 0;
