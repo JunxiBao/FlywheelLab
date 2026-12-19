@@ -210,12 +210,10 @@
   color: var(--mint);
 }
 .xp-name,
-.xp-equation,
-.xp-compare {
+.xp-equation {
   overflow-wrap: anywhere;
 }
-.xp-plots,
-.xp-summary {
+.xp-plots {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
@@ -225,54 +223,17 @@
   min-width: 0;
   padding: 16px 18px;
 }
-.xp-summary {
-  gap: 0;
-}
-.xp-summary > div + div {
-  border-left: 1px solid var(--line);
-}
 .xp-equation {
   color: var(--link);
   font-size: 16px;
   margin: 14px 0 10px;
 }
-.xp-compare {
-  margin: 16px 0;
-}
-.xp-compare > div {
-  display: grid;
-  align-items: center;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 12px;
-  margin-bottom: 14px;
-  font-size: 12px;
-}
-.xp-compare > div > div {
-  height: 8px;
-  border-radius: 9999px;
-  background: var(--surface-chip);
-  overflow: hidden;
-}
-.xp-compare i {
-  display: block;
-  height: 100%;
-  border-radius: 9999px;
-  background: var(--link);
-}
-.xp-compare > div + div i {
-  background: var(--mint);
-}
 .xp-print-only {
   display: none;
 }
 @media screen and (max-width: 940px) {
-  .xp-plots,
-  .xp-summary {
+  .xp-plots {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .xp-summary > div + div {
-    border: 0;
-    border-top: 1px solid var(--line);
   }
 }
 @media screen and (max-width: 620px) {

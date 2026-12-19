@@ -9,14 +9,12 @@ import {
   Files,
   ScanLine,
   TableProperties,
-  CircleDashed,
 } from 'lucide-react'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
 import './style.css'
 import { schema, defaults, saveFile, type Lab } from './model'
 import { Tracker } from './Tracker'
-import { Theory } from './Theory'
 import { Records, Analysis } from './Experiments'
 import { Modal } from './Fields'
 const key = 'flywheel-lab-v1'
@@ -79,10 +77,10 @@ function App() {
             Flywheel Lab
           </div>
           <nav>
-            {[ScanLine, CircleDashed, TableProperties, ChartNoAxesCombined].map((Icon, i) => (
+            {[ScanLine, TableProperties, ChartNoAxesCombined].map((Icon, i) => (
               <button key={i} onClick={() => go(i)} aria-current={i === tab ? 'page' : undefined}>
                 <Icon />
-                {['视频分析', '理论模型', '实验记录', '数据分析'][i]}
+                {['视频分析', '实验记录', '数据分析'][i]}
               </button>
             ))}
           </nav>
@@ -104,11 +102,10 @@ function App() {
               lab={lab}
               update={update}
               active={tab === 0}
-              records={() => go(2)}
+              records={() => go(1)}
             />
-            {tab === 1 && <Theory {...props} />}
-            {tab === 2 && <Records {...props} />}
-            {tab === 3 && <Analysis {...props} />}
+            {tab === 1 && <Records {...props} />}
+            {tab === 2 && <Analysis {...props} />}
           </>
         ) : (
           <p>读取本地记录中…</p>
@@ -117,9 +114,9 @@ function App() {
       {modal && (
         <Modal title="数据管理" close={close}>
           <h3>
-            <Files /> {lab.rows.length} 条实验 · {lab.parts.length} 个组件
+            <Files /> {lab.rows.length} 条实验记录
           </h3>
-          <p className="hint">导出或恢复模型、参数与记录（不含原视频）。</p>
+          <p className="hint">导出或恢复实验参数与记录（不含原视频）。</p>
           <button
             className="block primary"
             onClick={() =>
@@ -151,14 +148,12 @@ function App() {
           {issue && <div className="warning">{issue}</div>}
           {pending && (
             <>
-              <p>
-                导入 {pending.rows.length} 条记录与 {pending.parts.length} 个组件将覆盖当前数据。
-              </p>
+              <p>导入 {pending.rows.length} 条记录将覆盖当前数据。</p>
               <button
                 className="block"
                 onClick={() => {
                   update(pending)
-                  go(2)
+                  go(1)
                   close()
                 }}
               >

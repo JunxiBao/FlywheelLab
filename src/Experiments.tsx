@@ -14,7 +14,6 @@ import { Field, Metric, Modal, Parameters } from './Fields'
 import {
   calc,
   fmt,
-  partI,
   saveTrace,
   saveTrials,
   summarize,
@@ -214,7 +213,7 @@ export function Records({ lab, update, go }: Props) {
           </span>
           <div className="actions">
             {fit && (
-              <button onClick={() => go(3)}>
+              <button onClick={() => go(2)}>
                 <ChartNoAxesCombined />
                 数据分析
                 <ChevronRight />
@@ -389,8 +388,6 @@ export function Records({ lab, update, go }: Props) {
 export function Analysis({ lab, go }: Props) {
   const rows = lab.rows
   const { pts, fit, done } = summarize(rows)
-  const theory = lab.parts.reduce((s, p) => s + partI(p), 0)
-  const comparable = theory > 0 && Number.isFinite(theory)
   const bounds = [0, pts.reduce((s, p) => Math.max(s, p.x), 0)]
   const staged = done < 5
   const warn = fit && (fit.slope <= 0 || fit.intercept < 0)
@@ -428,7 +425,7 @@ export function Analysis({ lab, go }: Props) {
               分析视频
               <ArrowUpRight />
             </button>
-            <button onClick={() => go(2)}>
+            <button onClick={() => go(1)}>
               查看记录
               <ChevronRight />
             </button>
@@ -447,11 +444,6 @@ export function Analysis({ lab, go }: Props) {
             <Metric label="整机实验惯量 I" value={fmt(fit.slope, 8)} unit="kg·m²" />
             <Metric label="阻力矩 τf" value={fmt(fit.intercept, 8)} unit="N·m" />
             <Metric label="决定系数 R²" value={fmt(fit.r2, 6)} />
-            <Metric
-              label="百分比误差"
-              value={comparable ? fmt((100 * Math.abs(fit.slope - theory)) / theory, 4) : '—'}
-              unit="%"
-            />
           </div>
           <div className="xp-plots">
             <div className="panel xp-plot">
@@ -502,44 +494,6 @@ export function Analysis({ lab, go }: Props) {
               <div className="hint">
                 斜率标准误 {fmt(fit.seSlope, 8)} kg·m² · 截距标准误 {fmt(fit.seIntercept, 8)} N·m
               </div>
-            </div>
-            <div>
-              <div className="bar">
-                <h2>整机理论值对照</h2>
-                <button className="ghost" onClick={() => go(1)}>
-                  理论模型
-                  <ArrowUpRight />
-                </button>
-              </div>
-              {comparable ? (
-                <>
-                  <div className="xp-compare">
-                    {(
-                      [
-                        ['理论', theory],
-                        ['实验', fit.slope],
-                      ] as const
-                    ).map(([title, value]) => (
-                      <div key={title}>
-                        <span>{title}</span>
-                        <div>
-                          <i
-                            style={{
-                              width: (Math.max(0, value) / Math.max(theory, fit.slope)) * 100 + '%',
-                            }}
-                          />
-                        </div>
-                        <span className="mono">{fmt(value, 8)} kg·m²</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="hint">
-                    绝对差 {fmt(Math.abs(fit.slope - theory), 8)} kg·m² · 理论值取当前模型合计
-                  </div>
-                </>
-              ) : (
-                <p className="hint">补全飞轮与全部同轴旋转件的质量和尺寸后，可比较理论值与实验值。</p>
-              )}
             </div>
           </div>
         </>
