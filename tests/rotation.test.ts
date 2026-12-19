@@ -120,3 +120,85 @@ test('handles fast acceleration under sub-pixel camera shake and lighting gradie
   assert.ok(Math.abs(calc.alpha - 25) < 0.08)
   assert.ok(calc.rmse < 0.005)
 })
+
+test('follows a comet-blurred colored dot on smooth brushed metal despite stationary specular sheen and reversal', () => {
+  const w = 240
+  const c = { x: 120, y: 120 }
+  const rimR = 100
+  const dotR = 67 // inside former 0.65..0.76 blind spot
+  const render = (angle: number, trailRad: number, blankDot = false) => {
+    const pixels = new Uint8ClampedArray(w * w * 4)
+    for (let y = 0; y < w; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x + 0.5 - c.x
+        const dy = c.y - (y + 0.5)
+        const d = Math.hypot(dx, dy)
+        const phi = Math.atan2(dy, dx)
+        let R = 48,
+          G = 48,
+          B = 50
+        if (d < rimR) {
+          // Strong stationary horizontal butterfly brushed-metal sheen (does not rotate!)
+          const sheen = 58 + 52 * Math.cos(2 * phi) ** 2 + 12 * Math.cos(4 * phi)
+          R = G = B = Math.max(0, Math.min(255, sheen))
+        }
+        if (!blankDot && Math.abs(d - dotR) < 9) {
+          const rawDiff = Math.atan2(Math.sin(phi - angle), Math.cos(phi - angle))
+          const radialFalloff = Math.exp(-(((d - dotR) / 5.2) ** 2))
+          // Bright head at rawDiff = 0; comet tail extends in +trailRad direction
+          const dir = trailRad >= 0 ? 1 : -1
+          const tLen = Math.abs(trailRad)
+          const along = rawDiff * dir
+          let intensity = Math.exp(-((rawDiff / 0.1) ** 2))
+          if (tLen > 0.05 && along > 0 && along < tLen) {
+            intensity = Math.max(intensity, 0.78 * (1 - along / tLen))
+          }
+          const mix = Math.min(1, intensity * radialFalloff)
+          if (mix > 0.02) {
+            R = R * (1 - mix) + 252 * mix
+            G = G * (1 - mix) + 60 * mix
+            B = B * (1 - mix) + 45 * mix
+          }
+        }
+        const i = (y * w + x) << 2
+        pixels[i] = R
+        pixels[i + 1] = G
+        pixels[i + 2] = B
+        pixels[i + 3] = 255
+      }
+    }
+    return pixels
+  }
+
+  // Test with default 12-o'clock reference point (NOT on the red dot!)
+  const ref12 = { x: c.x, y: c.y - 84 }
+  const detect = rotationTracker(w, w, c, rimR, ref12)
+  const startAngle = 0.4
+  const angles: number[] = []
+  const trails: number[] = []
+  // 20 frames accelerating CW with long 1.3 rad comet tail, 1 blank-dot frame, 15 frames reversing CCW
+  for (let i = 0; i < 20; i++) {
+    const t = i / 24
+    angles.push(startAngle - 3 * t - 20 * t * t)
+    trails.push(i < 5 ? 0 : Math.min(1.35, 0.12 * i))
+  }
+  angles.push(angles[angles.length - 1] - 0.5)
+  trails.push(0)
+  for (let i = 1; i <= 15; i++) {
+    angles.push(angles[19] + 0.45 * i)
+    trails.push(-0.4)
+  }
+
+  let validAfterReversal = 0
+  for (let i = 0; i < angles.length; i++) {
+    const res = detect(render(angles[i], trails[i], i === 20), i / 24)
+    if (i === 20) continue
+    assert.ok(res, `frame ${i} should track`)
+    const got = Math.atan2(c.y - res.y, res.x - c.x) - Math.PI / 2
+    const expected = angles[i] - startAngle
+    const err = Math.abs(Math.atan2(Math.sin(got - expected), Math.cos(got - expected)))
+    assert.ok(err < 0.16, `frame ${i} error ${err.toFixed(3)} rad too large`)
+    if (i > 20) validAfterReversal++
+  }
+  assert.equal(validAfterReversal, 15)
+})

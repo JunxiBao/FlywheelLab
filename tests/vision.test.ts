@@ -149,3 +149,83 @@ test('calibrates and tracks a red marker on a warm wooden wheel despite off-cent
   const plainWood = markerTracker(w, w, c, { x: c.x + r, y: c.y })
   assert.throws(() => plainWood(render(startAngle), 0), VisionError)
 })
+
+test('tracks long asymmetric comet-tail motion blur with clipped glowing core and recovers after reversal', () => {
+  const w = 220
+  const c = { x: 110, y: 110 }
+  const r = 74
+  const render = (angle: number, trailRad: number, glowMix = 0, blank = false) => {
+    const pixels = new Uint8ClampedArray(w * w * 4)
+    for (let y = 0; y < w; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x + 0.5 - c.x
+        const dy = y + 0.5 - c.y
+        const d = Math.hypot(dx, dy)
+        const phi = Math.atan2(dy, dx)
+        let R = 42,
+          G = 42,
+          B = 45
+        if (!blank && Math.abs(d - r) < 8) {
+          const diff = Math.atan2(Math.sin(phi - angle), Math.cos(phi - angle))
+          const radial = Math.exp(-(((d - r) / 4.5) ** 2))
+          const dir = trailRad >= 0 ? 1 : -1
+          const tLen = Math.abs(trailRad)
+          const along = diff * dir
+          const head = Math.exp(-((diff / 0.09) ** 2))
+          const tail = tLen > 0.05 && along > 0 && along < tLen ? 0.65 * (1 - along / tLen) : 0
+          const mix = Math.min(1, Math.max(head, tail) * radial)
+          if (mix > 0.03) {
+            const hot = Math.min(1, head * glowMix)
+            R = R * (1 - mix) + 254 * mix
+            G = G * (1 - mix) + (48 + 140 * hot) * mix
+            B = B * (1 - mix) + (40 + 45 * hot) * mix
+          }
+        }
+        const i = (y * w + x) << 2
+        pixels[i] = R
+        pixels[i + 1] = G
+        pixels[i + 2] = B
+        pixels[i + 3] = 255
+      }
+    }
+    return pixels
+  }
+
+  const start = 0.2
+  const detect = markerTracker(w, w, c, { x: c.x + r * Math.cos(start), y: c.y + r * Math.sin(start) })
+  let tracked = 0
+  let postRevTracked = 0
+  let cur = start
+  for (let i = 0; i < 40; i++) {
+    const t = i / 24
+    let blank = false
+    let trail = 0
+    let glow = 0
+    if (i < 20) {
+      cur = start + 0.08 * i + 0.015 * i * i
+      trail = i < 4 ? 0 : -Math.min(1.5, 0.1 * i)
+      glow = Math.min(0.85, i * 0.05)
+    } else if (i === 20) {
+      blank = true
+    } else {
+      // Abrupt reversal in opposite direction
+      cur -= 0.42
+      trail = 0.45
+      glow = 0.7
+    }
+    const res = detect(render(cur, trail, glow, blank), t)
+    if (blank) {
+      assert.equal(res, null)
+      continue
+    }
+    if (res) {
+      tracked++
+      if (i > 20) postRevTracked++
+      // Circular mean must preserve true orbit radius even under 85° curved blur
+      const rad = Math.hypot(res.x - c.x, res.y - c.y)
+      assert.ok(Math.abs(rad - r) < 3.5, `frame ${i} radius ${rad.toFixed(1)} drifted from ${r}`)
+    }
+  }
+  assert.ok(tracked >= 34, `expected >= 34 tracked frames, got ${tracked}`)
+  assert.ok(postRevTracked >= 15, `expected >= 15 post-reversal frames without loop, got ${postRevTracked}`)
+})

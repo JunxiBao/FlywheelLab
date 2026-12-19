@@ -3,11 +3,9 @@ import type { Point } from './video'
 export class VisionError extends Error {}
 
 type Color = { u: number; v: number; chroma: number; bgU: number; bgV: number }
-type Blob = Point & { area: number; quality: number }
+type Blob = Point & { area: number; quality: number; meanDu: number; meanDv: number }
 
 const SQRT_075 = Math.sqrt(0.75)
-const BUCKETS = 64
-const INV_TWO_PI = 1 / (2 * Math.PI)
 const BG_SAMPLES = 120
 const BG_COS = new Float64Array(BG_SAMPLES)
 const BG_SIN = new Float64Array(BG_SAMPLES)
@@ -155,36 +153,19 @@ function calibrate(
 export function markerTracker(width: number, height: number, center: Point, marker: Point) {
   const initialRadius = Math.hypot(marker.x - center.x, marker.y - center.y)
   let trackedRadius = initialRadius
-  const rMin2 = (0.76 * initialRadius) ** 2
-  const rMax2 = (1.24 * initialRadius) ** 2
-  const maxArea = Math.max(64, initialRadius * initialRadius * 0.16)
+  const rMin2 = (0.72 * initialRadius) ** 2
+  const rMax2 = (1.28 * initialRadius) ** 2
+  // Generous upper area cap so fast-spinning motion-blurred arcs (up to ~140°) are never rejected.
+  const maxArea = Math.max(256, initialRadius * initialRadius * 0.75)
 
-  // Partition annulus pixels into contiguous angular buckets for fast prediction-gated ROI search.
-  const bucketCounts = new Int32Array(BUCKETS)
-  const yLo = Math.max(0, Math.floor(center.y - 1.24 * initialRadius - 1))
-  const yHi = Math.min(height - 1, Math.ceil(center.y + 1.24 * initialRadius + 1))
-  const xLo = Math.max(0, Math.floor(center.x - 1.24 * initialRadius - 1))
-  const xHi = Math.min(width - 1, Math.ceil(center.x + 1.24 * initialRadius + 1))
+  // Precompute all annulus pixel indices once. Always scanning the full annulus ensures
+  // long motion-blurred arcs are never sliced at an artificial sector boundary.
+  const yLo = Math.max(0, Math.floor(center.y - 1.28 * initialRadius - 1))
+  const yHi = Math.min(height - 1, Math.ceil(center.y + 1.28 * initialRadius + 1))
+  const xLo = Math.max(0, Math.floor(center.x - 1.28 * initialRadius - 1))
+  const xHi = Math.min(width - 1, Math.ceil(center.x + 1.28 * initialRadius + 1))
+  const ringBuf = new Int32Array((yHi - yLo + 1) * (xHi - xLo + 1))
   let count = 0
-
-  for (let y = yLo; y <= yHi; y++) {
-    const dy = y + 0.5 - center.y
-    const dy2 = dy * dy
-    for (let x = xLo; x <= xHi; x++) {
-      const dx = x + 0.5 - center.x
-      const radial = dx * dx + dy2
-      if (radial >= rMin2 && radial <= rMax2) {
-        const b = Math.floor((Math.atan2(dy, dx) + Math.PI) * INV_TWO_PI * BUCKETS) & (BUCKETS - 1)
-        bucketCounts[b]++
-        count++
-      }
-    }
-  }
-
-  const bucketStart = new Int32Array(BUCKETS + 1)
-  for (let b = 0; b < BUCKETS; b++) bucketStart[b + 1] = bucketStart[b] + bucketCounts[b]
-  const cursor = bucketStart.slice(0, BUCKETS)
-  const ring = new Int32Array(count)
   for (let y = yLo; y <= yHi; y++) {
     const dy = y + 0.5 - center.y
     const dy2 = dy * dy
@@ -192,147 +173,177 @@ export function markerTracker(width: number, height: number, center: Point, mark
     for (let x = xLo; x <= xHi; x++) {
       const dx = x + 0.5 - center.x
       const radial = dx * dx + dy2
-      if (radial >= rMin2 && radial <= rMax2) {
-        const b = Math.floor((Math.atan2(dy, dx) + Math.PI) * INV_TWO_PI * BUCKETS) & (BUCKETS - 1)
-        ring[cursor[b]++] = row + x
-      }
+      if (radial >= rMin2 && radial <= rMax2) ringBuf[count++] = row + x
     }
   }
+  const ring = ringBuf.subarray(0, count)
 
   const mask = new Float32Array(width * height)
   const queue = new Int32Array(count)
-  const bucketActive = new Uint8Array(BUCKETS)
+  let seedColor: Color | undefined
   let color: Color | undefined
   let baseline = 0
+  let missed = 0
   let last: { angle: number; t: number; velocity?: number; accel: number; dt: number; seen: number } | undefined
 
-  function markBucketList(
-    pixels: Uint8ClampedArray,
-    buckets: number[],
-    c: Color,
-    threshold: number,
-    hueSlope: number,
-  ) {
+  function markAnnulus(pixels: Uint8ClampedArray, c: Color, threshold: number, hueSlope: number) {
     const cu = c.u
     const cv = c.v
     const bgU = c.bgU
     const bgV = c.bgV
     const rampFloor = threshold * 0.85
     const invRamp = 1 / Math.max(1, c.chroma - rampFloor)
-    for (let bi = 0; bi < buckets.length; bi++) {
-      const b = buckets[bi]
-      const end = bucketStart[b + 1]
-      for (let k = bucketStart[b]; k < end; k++) {
-        const index = ring[k]
-        const i = index << 2
-        const r = pixels[i]
-        const g = pixels[i + 1]
-        const bl = pixels[i + 2]
-        const du = r - 0.5 * (g + bl) - bgU
-        const dv = (g - bl) * SQRT_075 - bgV
-        const proj = du * cu + dv * cv
-        if (proj >= threshold && Math.abs(du * cv - dv * cu) < proj * hueSlope) {
-          const w = (proj - rampFloor) * invRamp
-          mask[index] = w >= 1 ? 1 : w <= 0.05 ? 0.05 : w
-        }
+    const clippedSlope = Math.max(hueSlope, 0.95)
+    for (let k = 0; k < count; k++) {
+      const index = ring[k]
+      const i = index << 2
+      const r = pixels[i]
+      const g = pixels[i + 1]
+      const bl = pixels[i + 2]
+      const du = r - 0.5 * (g + bl) - bgU
+      const dv = (g - bl) * SQRT_075 - bgV
+      const proj = du * cu + dv * cv
+      if (proj < threshold) continue
+      const cross = Math.abs(du * cv - dv * cu)
+      // Allow wider hue tolerance only for channel-clipped bright cores (e.g. red LED/sticker
+      // clipping R=255 into orange-yellow) that still have strong chromatic projection.
+      const clipped = (r >= 242 || g >= 242 || bl >= 242) && proj >= threshold * 1.15
+      if (cross < proj * (clipped ? clippedSlope : hueSlope)) {
+        // Keep dynamic range above 1.0 unclipped up to 3.0 so the bright marker core
+        // dominates over dimmer motion-blur tails instead of flattening to a plateau.
+        const w = (proj - rampFloor) * invRamp
+        const boost = clipped ? 1.35 : 1
+        const val = w * boost
+        mask[index] = val >= 3 ? 3 : val <= 0.05 ? 0.05 : val
       }
     }
   }
 
   function extractBest(
-    buckets: number[],
+    pixels: Uint8ClampedArray,
+    c: Color,
     predicted: number,
     maxDeviation: number,
     maxRadialError: number,
-    maxSizeLog: number,
-  ): { blob: Blob; score: number } | null {
+    requireUnambiguous = false,
+  ): Blob | null {
     let best: Blob | undefined
     let bestScore = 0
-    for (let bi = 0; bi < buckets.length; bi++) {
-      const b = buckets[bi]
-      const end = bucketStart[b + 1]
-      for (let k = bucketStart[b]; k < end; k++) {
-        const seed = ring[k]
-        if (mask[seed] <= 0) continue
-        // Eight-connected component. Negating marks enqueued pixels, zero marks visited.
-        let weight = 0
-        let wx = 0
-        let wy = 0
-        let area = 1
-        queue[0] = seed
-        mask[seed] = -mask[seed]
-        for (let j = 0; j < area; j++) {
-          const idx = queue[j]
-          const value = -mask[idx]
-          mask[idx] = 0
-          const y = (idx / width) | 0
-          const x = idx - y * width
-          weight += value
-          wx += (x + 0.5) * value
-          wy += (y + 0.5) * value
-          const ny0 = y > 0 ? y - 1 : 0
-          const ny1 = y + 1 < height ? y + 1 : height - 1
-          const nx0 = x > 0 ? x - 1 : 0
-          const nx1 = x + 1 < width ? x + 1 : width - 1
-          for (let ny = ny0; ny <= ny1; ny++) {
-            const row = ny * width
-            for (let nx = nx0; nx <= nx1; nx++) {
-              const next = row + nx
-              if (mask[next] > 0) {
-                mask[next] = -mask[next]
-                queue[area++] = next
-              }
+    let secondScore = 0
+    const cx = center.x
+    const cy = center.y
+    const bgU = c.bgU
+    const bgV = c.bgV
+
+    for (let k = 0; k < count; k++) {
+      const seed = ring[k]
+      if (mask[seed] <= 0) continue
+      // Eight-connected component. Negating marks enqueued pixels, zero marks visited.
+      let weight = 0
+      let angleWeight = 0
+      let cosSum = 0
+      let sinSum = 0
+      let radSum = 0
+      let duSum = 0
+      let dvSum = 0
+      let area = 1
+      queue[0] = seed
+      mask[seed] = -mask[seed]
+      for (let j = 0; j < area; j++) {
+        const idx = queue[j]
+        const value = -mask[idx]
+        mask[idx] = 0
+        const y = (idx / width) | 0
+        const x = idx - y * width
+        const dx = x + 0.5 - cx
+        const dy = y + 0.5 - cy
+        const dist = Math.hypot(dx, dy)
+        if (dist > 1e-6) {
+          weight += value > 1 ? 1 : value
+          // Cubic unclipped chroma weighting locks onto the bright physical marker head
+          // under asymmetric comet-tail motion blur while staying exact on symmetric blobs.
+          const aw = value * value * value
+          angleWeight += aw
+          cosSum += aw * (dx / dist)
+          sinSum += aw * (dy / dist)
+          radSum += aw * dist
+          const pi = idx << 2
+          const r = pixels[pi]
+          const g = pixels[pi + 1]
+          const b = pixels[pi + 2]
+          duSum += aw * (r - 0.5 * (g + b) - bgU)
+          dvSum += aw * ((g - b) * SQRT_075 - bgV)
+        }
+        const ny0 = y > 0 ? y - 1 : 0
+        const ny1 = y + 1 < height ? y + 1 : height - 1
+        const nx0 = x > 0 ? x - 1 : 0
+        const nx1 = x + 1 < width ? x + 1 : width - 1
+        for (let ny = ny0; ny <= ny1; ny++) {
+          const row = ny * width
+          for (let nx = nx0; nx <= nx1; nx++) {
+            const next = row + nx
+            if (mask[next] > 0) {
+              mask[next] = -mask[next]
+              queue[area++] = next
             }
           }
         }
-        if (area < 4 || area > maxArea) continue
-        const x = wx / weight
-        const y = wy / weight
-        const radialError = Math.abs(Math.hypot(x - center.x, y - center.y) / trackedRadius - 1)
-        const sizeError = baseline ? Math.abs(Math.log(area / baseline)) : 0
-        if (radialError > maxRadialError || sizeError > maxSizeLog) continue
-        const quality = Math.min(1, (weight / area) ** 0.5 * Math.exp(-2 * radialError - 0.35 * sizeError))
-        let score = quality
-        if (!last) {
-          const distance = Math.hypot(marker.x - x, marker.y - y)
-          if (distance > Math.max(12, initialRadius * 0.16)) continue
-          // Favor substantial marker blobs over tiny edge specks when the user clicks slightly off-center.
-          score *= Math.sqrt(Math.min(area, 400)) / (1 + distance / Math.max(8, initialRadius * 0.04))
-        } else {
-          const deviation = Math.abs(wrapAngle(Math.atan2(y - center.y, x - center.x) - predicted))
-          if (last.velocity !== undefined && deviation > maxDeviation) continue
-          score /= 1 + deviation * 4
+      }
+      if (area < 4 || area > maxArea || weight <= 0 || angleWeight <= 0) continue
+      // Circular mean angle and mean orbit radius stay unbiased even for 90°–140° motion-blurred arcs
+      // where a Cartesian centroid would pull significantly inward toward the axle.
+      const resultant = Math.hypot(cosSum, sinSum) / angleWeight
+      if (resultant < 0.22) continue
+      const meanAngle = Math.atan2(sinSum, cosSum)
+      const meanRadius = radSum / angleWeight
+      const x = cx + meanRadius * Math.cos(meanAngle)
+      const y = cy + meanRadius * Math.sin(meanAngle)
+      const radialError = Math.abs(meanRadius / trackedRadius - 1)
+      if (radialError > maxRadialError) continue
+      // Allow up to 16× area growth under tangential motion blur, while still rejecting tiny specks (< 1/5).
+      if (baseline && (area < baseline * 0.2 || area > baseline * 16)) continue
+      const sizePenalty = baseline
+        ? area >= baseline
+          ? 0.12 * Math.log(area / baseline)
+          : 0.35 * Math.log(baseline / area)
+        : 0
+      const quality = Math.min(1, Math.min(1, weight / area) ** 0.5 * Math.exp(-2 * radialError - sizePenalty))
+      let score = quality
+      if (!last) {
+        const distance = Math.hypot(marker.x - x, marker.y - y)
+        if (distance > Math.max(12, initialRadius * 0.16)) continue
+        score *= Math.sqrt(Math.min(area, 400)) / (1 + distance / Math.max(8, initialRadius * 0.04))
+      } else {
+        const deviation = Math.abs(wrapAngle(meanAngle - predicted))
+        if (last.velocity !== undefined && deviation > maxDeviation) continue
+        if (requireUnambiguous && quality < 0.4) continue
+        score /= 1 + deviation * 3.2
+      }
+      if (score > bestScore) {
+        secondScore = bestScore
+        bestScore = score
+        best = {
+          x,
+          y,
+          area,
+          quality,
+          meanDu: duSum / angleWeight,
+          meanDv: dvSum / angleWeight,
         }
-        if (score > bestScore) {
-          best = { x, y, area, quality }
-          bestScore = score
-        }
+      } else if (score > secondScore) {
+        secondScore = score
       }
     }
-    return best ? { blob: best, score: bestScore } : null
-  }
-
-  const allBuckets = Array.from({ length: BUCKETS }, (_, i) => i)
-
-  function sectorBuckets(centerAngle: number, halfWidthRad: number) {
-    if (halfWidthRad >= Math.PI - 0.05) return allBuckets
-    const norm = (((centerAngle + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-    const centerBucket = Math.floor(norm * INV_TWO_PI * BUCKETS) & (BUCKETS - 1)
-    const span = Math.min(BUCKETS >> 1, Math.ceil(halfWidthRad * INV_TWO_PI * BUCKETS) + 1)
-    const list: number[] = []
-    bucketActive.fill(0)
-    for (let d = -span; d <= span; d++) {
-      const b = (centerBucket + d + BUCKETS) & (BUCKETS - 1)
-      if (!bucketActive[b]) {
-        bucketActive[b] = 1
-        list.push(b)
-      }
-    }
-    return list
+    if (!best) return null
+    if (requireUnambiguous && secondScore > bestScore * 0.45) return null
+    return best
   }
 
   return (pixels: Uint8ClampedArray, t: number): Blob | null => {
-    color ??= calibrate(pixels, width, height, center, marker, initialRadius)
+    if (!color) {
+      seedColor = calibrate(pixels, width, height, center, marker, initialRadius)
+      color = { ...seedColor }
+    }
     const primaryThreshold = Math.max(22, color.chroma * 0.3)
 
     let predicted = 0
@@ -345,59 +356,84 @@ export function markerTracker(width: number, height: number, center: Point, mark
       predicted = last.angle + dt * (last.velocity ?? 0) + accelTerm
     }
 
-    let best: Blob | undefined
-    let sector: number[] | null = null
-    if (last && last.velocity !== undefined && dt > 0) {
-      const gateRad = Math.min(Math.PI, Math.max(0.55, Math.abs(last.velocity * dt) * 1.5 + 0.35))
-      sector = sectorBuckets(predicted, gateRad)
-      markBucketList(pixels, sector, color, primaryThreshold, 0.445)
-      const hit = extractBest(sector, predicted, 1.25, 0.18, Math.log(5))
-      if (hit) best = hit.blob
-      if (!best && sector.length < BUCKETS) {
-        const rest: number[] = []
-        for (let b = 0; b < BUCKETS; b++) if (!bucketActive[b]) rest.push(b)
-        markBucketList(pixels, rest, color, primaryThreshold, 0.445)
-        const fallbackHit = extractBest(rest, predicted, 1.25, 0.18, Math.log(5))
-        if (fallbackHit) best = fallbackHit.blob
-      }
-    } else {
-      markBucketList(pixels, allBuckets, color, primaryThreshold, 0.445)
-      const hit = extractBest(allBuckets, predicted, 1.25, 0.18, Math.log(5))
-      if (hit) best = hit.blob
+    // Tight angular gating on normal & short-gap frames so same-hue distractors during occlusion are rejected;
+    // allow unambiguous global re-acquisition after 3+ consecutive misses (e.g., sharp reversal).
+    const globalMode = missed >= 3
+    markAnnulus(pixels, color, primaryThreshold, 0.445)
+    let best = extractBest(pixels, color, predicted, 1.25, 0.18, false)
+
+    // Unambiguous global recovery if local gate missed after a gap/reversal.
+    if (!best && last && globalMode) {
+      markAnnulus(pixels, color, primaryThreshold, 0.445)
+      best = extractBest(pixels, color, predicted, Math.PI, 0.18, true)
     }
 
-    // Motion-blur rescue pass: when fast rotation smears chroma below the primary threshold,
-    // search only the tight kinematic gate with a stricter hue/radial/angular acceptance test.
+    // Motion-blur rescue pass: when very fast rotation smears chroma below the primary threshold,
+    // lower the chroma floor inside a tighter hue/radial/angular acceptance gate.
     if (!best && last && last.velocity !== undefined && dt > 0) {
       const rescueThreshold = Math.max(14, color.chroma * 0.14)
       if (rescueThreshold < primaryThreshold) {
-        const rescueGate = Math.min(0.65, Math.max(0.32, Math.abs(last.velocity * dt) * 0.8 + 0.22))
-        const rescueSector = sectorBuckets(predicted, rescueGate)
-        markBucketList(pixels, rescueSector, color, rescueThreshold, 0.364)
-        const hit = extractBest(rescueSector, predicted, 0.65, 0.13, Math.log(6))
-        if (hit) best = hit.blob
+        markAnnulus(pixels, color, rescueThreshold, 0.364)
+        best = extractBest(pixels, color, predicted, globalMode ? Math.PI : 0.85, 0.14, globalMode)
       }
     }
 
     if (!best) {
       if (!last) throw new VisionError('起始帧未找到独立彩色标记，请放大标记或重新定位。')
+      missed++
       return null
     }
+    const wasMissed = missed
+    missed = 0
     if (!baseline) {
       baseline = best.area
       // Lock subsequent radial gating onto the marker's true detected orbit radius.
       trackedRadius = Math.hypot(best.x - center.x, best.y - center.y)
     }
     const angle = Math.atan2(best.y - center.y, best.x - center.x)
+    const predDev = last ? Math.abs(wrapAngle(angle - predicted)) : 0
+
+    // Gently adapt marker hue/chroma to follow exposure/lighting drift (e.g., red LED clipping
+    // toward orange-yellow), strictly bounded within ±65° of the initial frame-0 seed hue so
+    // differently colored distractors can never hijack the tracker.
+    if (seedColor && best.quality > 0.45 && (wasMissed === 0 || predDev < 0.75)) {
+      const bNorm = Math.hypot(best.meanDu, best.meanDv)
+      if (bNorm > 24) {
+        const bu = best.meanDu / bNorm
+        const bv = best.meanDv / bNorm
+        const nu = 0.88 * color.u + 0.12 * bu
+        const nv = 0.88 * color.v + 0.12 * bv
+        const nNorm = Math.hypot(nu, nv)
+        if (nNorm > 1e-6) {
+          const candU = nu / nNorm
+          const candV = nv / nNorm
+          // cos(65°) ≈ 0.4226
+          if (candU * seedColor.u + candV * seedColor.v >= 0.4226) {
+            color.u = candU
+            color.v = candV
+          }
+        }
+        color.chroma = Math.max(seedColor.chroma * 0.55, Math.min(seedColor.chroma * 1.4, 0.92 * color.chroma + 0.08 * bNorm))
+      }
+    }
+
     let velocity: number | undefined
     let accel = last?.accel ?? 0
     if (last && dt > 0) {
-      const priorV = last.velocity ?? 0
-      const delta = wrapAngle(angle - last.angle - priorV * dt)
-      velocity = priorV + delta / dt
-      if (last.velocity !== undefined) {
-        const instAccel = Math.max(-250, Math.min(250, (velocity - last.velocity) / dt))
-        accel = last.seen <= 2 ? instAccel * 0.5 : 0.65 * accel + 0.35 * instAccel
+      const gapRatio = last.dt > 0 ? dt / last.dt : 1
+      const abruptJump = last.velocity !== undefined && predDev > 0.95
+      if (wasMissed >= 2 || gapRatio > 2.6 || abruptJump) {
+        // Reset velocity after multi-frame gaps or abrupt reversals to prevent 2π aliasing loops.
+        velocity = undefined
+        accel = 0
+      } else {
+        const priorV = last.velocity ?? 0
+        const delta = wrapAngle(angle - last.angle - priorV * dt)
+        velocity = priorV + delta / dt
+        if (last.velocity !== undefined) {
+          const instAccel = Math.max(-250, Math.min(250, (velocity - last.velocity) / dt))
+          accel = last.seen <= 2 ? instAccel * 0.5 : 0.65 * accel + 0.35 * instAccel
+        }
       }
     }
     last = {

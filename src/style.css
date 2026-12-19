@@ -356,7 +356,15 @@ em {
 }
 .film svg.targeting {
   cursor: crosshair;
-  touch-action: manipulation;
+  touch-action: none;
+}
+.film svg.grab {
+  cursor: grab;
+  touch-action: none;
+}
+.film svg.grabbing {
+  cursor: grabbing;
+  touch-action: none;
 }
 .hud,
 .prompt {

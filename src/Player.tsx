@@ -1,4 +1,13 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, useId, type MouseEvent } from 'react'
+import {
+  useState,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useId,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react'
 import { flushSync } from 'react-dom'
 import {
   StepBack,
@@ -28,6 +37,8 @@ function frameAt(stamps: number[], time: number) {
   return lo
 }
 
+export type HandleKind = 'center' | 'rim' | 'marker'
+
 type Props = {
   file: File | null
   demo: boolean
@@ -42,6 +53,9 @@ type Props = {
   samples: Sample[]
   prompt: string
   review?: boolean
+  canDrag?: boolean
+  dragTarget?: HandleKind | null
+  onDrag?: (kind: HandleKind, point: Point, done: boolean) => void
   setFrame: (v: number) => void
   mark: (point: Point) => void
   trim: (start: number, end: number) => void
@@ -63,6 +77,9 @@ export function Player({
   samples,
   prompt,
   review = false,
+  canDrag = false,
+  dragTarget = null,
+  onDrag,
   setFrame,
   mark,
   trim,
@@ -80,6 +97,14 @@ export function Player({
   const [w, h] = size,
     last = stamps.length - 1,
     t = stamps[frame] ?? 0
+  const [hovered, setHovered] = useState<HandleKind | null>(null)
+  const [dragging, setDragging] = useState<HandleKind | null>(null)
+  const dragRef = useRef<{
+    kind: HandleKind
+    pointerId: number
+    viewport: { viewW: number; viewH: number; x0: number; y0: number }
+  } | null>(null)
+  const suppressClick = useRef(false)
   const [ready, setReady] = useState(false)
   const [presented, setPresented] = useState<number | null>(null)
   const shown = useRef<number | null>(null)
@@ -127,18 +152,26 @@ export function Player({
     short,
     Math.max(short * 0.18, (wheel?.r ?? (radius ? radius * 1.28 : short * 0.38)) * 2.4),
   )
-  const viewW = focused ? span : w
-  const viewH = focused ? span : h
-  const x0 = Math.max(0, Math.min(w - viewW, pivot.x - viewW / 2))
-  const y0 = Math.max(0, Math.min(h - viewH, pivot.y - viewH / 2))
+  const liveViewW = focused ? span : w
+  const liveViewH = focused ? span : h
+  const liveX0 = Math.max(0, Math.min(w - liveViewW, pivot.x - liveViewW / 2))
+  const liveY0 = Math.max(0, Math.min(h - liveViewH, pivot.y - liveViewH / 2))
+  // Keep viewport steady during an active handle drag so zoomed-in dragging never jitters.
+  const lockedView = dragRef.current?.viewport
+  const viewW = lockedView ? lockedView.viewW : liveViewW
+  const viewH = lockedView ? lockedView.viewH : liveViewH
+  const x0 = lockedView ? lockedView.x0 : liveX0
+  const y0 = lockedView ? lockedView.y0 : liveY0
   const u = Math.min(viewW, viewH) / 640
+  const dragEnabled = !!(canDrag && onDrag && ready && paused && activeFrame === start && !review)
+  const activeHandle = dragging ?? hovered
   function loaded(v: HTMLVideoElement) {
     if (captured.current || !v.videoWidth || !v.videoHeight || v.readyState < 2) return
     captured.current = true
     setSize([v.videoWidth, v.videoHeight])
     setReady(true)
     if (!onDetect) return
-    const scale = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight))
+    const scale = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight))
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(v.videoWidth * scale))
     canvas.height = Math.max(1, Math.round(v.videoHeight * scale))
@@ -156,6 +189,9 @@ export function Player({
     if (!file) return
     captured.current = false
     shown.current = null
+    dragRef.current = null
+    setDragging(null)
+    setHovered(null)
     setPresented(null)
     setReady(false)
     setFocus(null)
@@ -286,7 +322,80 @@ export function Player({
     setPaused(true)
     setFrame(Math.min(last, Math.max(0, i)))
   }
+  function toVideoPoint(clientX: number, clientY: number, clamp = false): Point | null {
+    const el = video.current
+    if (!el) return null
+    const rect = el.getBoundingClientRect()
+    if (!rect.width || !rect.height) return null
+    let x = ((clientX - rect.left) * w) / rect.width
+    let y = ((clientY - rect.top) * h) / rect.height
+    if (clamp) {
+      x = Math.max(0, Math.min(w - 1, x))
+      y = Math.max(0, Math.min(h - 1, y))
+      return { x, y }
+    }
+    return x >= 0 && x < w && y >= 0 && y < h ? { x, y } : null
+  }
+  function hitHandle(p: Point): HandleKind | null {
+    if (!dragEnabled || (!overlay && !targeting)) return null
+    const m = point ?? marker
+    if (m && Math.hypot(p.x - m.x, p.y - m.y) <= 30 * u) return 'marker'
+    if (center && Math.hypot(p.x - (center.x + dx), p.y - (center.y + dy)) <= 24 * u) return 'center'
+    if (wheel && Math.abs(Math.hypot(p.x - (wheel.x + dx), p.y - (wheel.y + dy)) - wheel.r) <= 16 * u) {
+      return 'rim'
+    }
+    return null
+  }
+  function onSvgPointerDown(e: PointerEvent<SVGSVGElement>) {
+    if (e.button !== 0 || !dragEnabled || !onDrag) return
+    const el = video.current
+    if (!el || el.seeking || el.readyState < 2 || activeFrame !== frame || shown.current !== frame) return
+    const pt = toVideoPoint(e.clientX, e.clientY, false)
+    if (!pt) return
+    const kind = dragTarget ?? hitHandle(pt)
+    if (!kind) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dragRef.current = { kind, pointerId: e.pointerId, viewport: { viewW, viewH, x0, y0 } }
+    setDragging(kind)
+    setHovered(kind)
+    suppressClick.current = true
+    onDrag(kind, pt, false)
+  }
+  function onSvgPointerMove(e: PointerEvent<SVGSVGElement>) {
+    const active = dragRef.current
+    if (active && active.pointerId === e.pointerId && onDrag) {
+      const pt = toVideoPoint(e.clientX, e.clientY, true)
+      if (pt) onDrag(active.kind, pt, false)
+      return
+    }
+    if (!dragEnabled || dragTarget) {
+      if (hovered) setHovered(null)
+      return
+    }
+    const pt = toVideoPoint(e.clientX, e.clientY, false)
+    const next = pt ? hitHandle(pt) : null
+    if (next !== hovered) setHovered(next)
+  }
+  function endDrag(e: PointerEvent<SVGSVGElement>) {
+    const active = dragRef.current
+    if (!active || active.pointerId !== e.pointerId) return
+    const pt = toVideoPoint(e.clientX, e.clientY, true)
+    dragRef.current = null
+    setDragging(null)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    if (pt && onDrag) onDrag(active.kind, pt, true)
+    window.setTimeout(() => {
+      suppressClick.current = false
+    }, 0)
+  }
   function hit(e: MouseEvent<SVGSVGElement>) {
+    if (suppressClick.current) {
+      suppressClick.current = false
+      return
+    }
     const el = video.current!
     if (!ready || last < 0) return
     if (!targeting || !paused) {
@@ -295,12 +404,16 @@ export function Player({
     }
     if (el.seeking || el.readyState < 2 || activeFrame !== frame || shown.current !== frame) return
     // Map directly through the rendered video box (avoids Safari getScreenCTM() bugs on cropped/scaled SVGs).
-    const rect = el.getBoundingClientRect()
-    if (!rect.width || !rect.height) return
-    const x = ((e.clientX - rect.left) * w) / rect.width
-    const y = ((e.clientY - rect.top) * h) / rect.height
-    if (x >= 0 && x < w && y >= 0 && y < h) mark({ x, y })
+    const pt = toVideoPoint(e.clientX, e.clientY, false)
+    if (pt) mark(pt)
   }
+  const svgClass = dragging
+    ? 'grabbing'
+    : targeting
+      ? 'targeting'
+      : hovered
+        ? 'grab'
+        : ''
   return (
     <div className={'player panel' + (wide ? ' expanded' : '')}>
       <div className="screen">
@@ -336,10 +449,17 @@ export function Player({
               onError={() => setError('此设备无法播放该文件，请转为 H.264 MP4 后导入。')}
             />
             <svg
-              className={targeting ? 'targeting' : ''}
+              className={svgClass}
               viewBox={'0 0 ' + w + ' ' + h}
               preserveAspectRatio="none"
               onClick={hit}
+              onPointerDown={onSvgPointerDown}
+              onPointerMove={onSvgPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onPointerLeave={() => {
+                if (!dragRef.current && hovered) setHovered(null)
+              }}
             >
               {point && (
                 <defs>
@@ -359,7 +479,7 @@ export function Player({
                             cx={wheel.x}
                             cy={wheel.y}
                             r={wheel.r}
-                            strokeWidth="3.6"
+                            strokeWidth={activeHandle === 'rim' ? '4.8' : '3.6'}
                             strokeOpacity=".72"
                             vectorEffect="non-scaling-stroke"
                           />
@@ -367,8 +487,8 @@ export function Player({
                             cx={wheel.x}
                             cy={wheel.y}
                             r={wheel.r}
-                            stroke="#b9b3ff"
-                            strokeWidth="1.6"
+                            stroke={activeHandle === 'rim' ? '#dad6ff' : '#b9b3ff'}
+                            strokeWidth={activeHandle === 'rim' ? '2.4' : '1.6'}
                             vectorEffect="non-scaling-stroke"
                           />
                         </g>
@@ -398,10 +518,10 @@ export function Player({
                           )}
                           <g
                             transform={'translate(' + center.x + ' ' + center.y + ') scale(' + u + ')'}
-                            strokeWidth="2"
-                            stroke="white"
+                            strokeWidth={activeHandle === 'center' ? '2.5' : '2'}
+                            stroke={activeHandle === 'center' ? '#dad6ff' : 'white'}
                           >
-                            <circle r="10" stroke="#fdfdfd" />
+                            <circle r="10" stroke={activeHandle === 'center' ? '#dad6ff' : '#fdfdfd'} />
                             <path d="M-20 0h15 M5 0h15 M0 -20v15 M0 5v15" />
                           </g>
                         </g>
@@ -425,7 +545,7 @@ export function Player({
                         cy={point.y}
                         r={23 * u}
                         stroke="#0a1116"
-                        strokeWidth="4"
+                        strokeWidth={activeHandle === 'marker' ? '5.2' : '4'}
                         vectorEffect="non-scaling-stroke"
                       />
                       <circle
@@ -433,9 +553,26 @@ export function Player({
                         cy={point.y}
                         r={23 * u}
                         stroke={color}
-                        strokeWidth="2"
+                        strokeWidth={activeHandle === 'marker' ? '2.8' : '2'}
                         vectorEffect="non-scaling-stroke"
                       />
+                      <g
+                        transform={'translate(' + point.x + ' ' + point.y + ') scale(' + u + ')'}
+                        strokeDasharray="none"
+                      >
+                        <path
+                          d="M-21 0h6 M15 0h6 M0 -21v6 M0 15v6"
+                          stroke="#0a1116"
+                          strokeWidth="3.2"
+                        />
+                        <path
+                          d="M-21 0h6 M15 0h6 M0 -21v6 M0 15v6"
+                          stroke={color}
+                          strokeWidth="1.5"
+                        />
+                        <circle r="3.4" fill="#0a1116" stroke="none" />
+                        <circle r="2.1" fill={color} stroke="none" />
+                      </g>
                     </g>
                   )}
                 </g>
@@ -469,9 +606,17 @@ export function Player({
             {w} × {h}
           </div>
         )}
-        {prompt && ready && (
+        {(prompt || (dragEnabled && (center || marker || wheel))) && ready && (
           <div className="prompt">
-            <ScanLine /> {prompt}
+            <ScanLine />{' '}
+            {prompt ||
+              (dragging === 'marker'
+                ? '松开完成标记微调'
+                : dragging === 'center'
+                  ? '松开完成轴心微调'
+                  : dragging === 'rim'
+                    ? '松开完成轮缘微调'
+                    : '可直接在画面上拖拽轴心、轮缘或圆圈微调')}
           </div>
         )}
       </div>

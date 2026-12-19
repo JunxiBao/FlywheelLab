@@ -8,9 +8,8 @@ const N = 512
 const HALF = N >> 1
 const RAD = (Math.PI * 2) / N
 const SQRT_075 = Math.sqrt(0.75)
-const RINGS = [0.34, 0.43, 0.51, 0.59, 0.65, 0.76, 0.81, 0.85, 0.89, 0.93]
+const RINGS = [0.34, 0.41, 0.48, 0.55, 0.61, 0.67, 0.73, 0.79, 0.84, 0.89, 0.94]
 const RADIAL_STEPS = [-2, -1, 0, 1, 2]
-const BANDS = RINGS.length * 3
 
 // Precomputed unit circle and FFT tables (shared across instances, read-only).
 const COS = new Float64Array(N)
@@ -33,13 +32,14 @@ for (let i = 0; i < N; i++) {
 
 // Smooth frequency-domain bandpass masks:
 // - Luminance suppresses low-order stationary lighting gradients (k = 0..5) and Nyquist noise.
-// - Opponent chroma (U, V) removes DC white-balance tint while preserving fundamental hue harmonics.
+// - Opponent chroma (U, V) removes DC white-balance tint while keeping 100% of low harmonics (k = 1..60)
+//   so single colored stickers remain tightly locked even when motion-blurred into 60°–110° arcs.
 const LUM_FILTER = new Float64Array(HALF + 1)
 const CHROMA_FILTER = new Float64Array(HALF + 1)
 for (let k = 1; k <= HALF; k++) {
   const lp = 1 / (1 + (k / 140) ** 4)
   LUM_FILTER[k] = (1 - Math.exp(-((k / 6.5) ** 2))) * lp
-  CHROMA_FILTER[k] = (1 - 0.45 * Math.exp(-((k / 1.8) ** 2))) * lp
+  CHROMA_FILTER[k] = lp
 }
 
 const SETTLE_RAYS = 120
@@ -125,17 +125,26 @@ export function rotationTracker(width: number, height: number, center: Point, r:
   const initial = Math.atan2(center.y - marker.y, marker.x - center.x)
   if (radius < 4 || r < 12) throw new VisionError('参考点太靠近轴心。')
 
-  const ringRadii = RINGS.map((frac) => RADIAL_STEPS.map((k) => r * (frac + k * 0.012)))
+  // Always include dedicated rings right on the user's chosen reference radius (even if near/slightly
+  // outside the detected inner groove) so a colored marker on a smooth metallic wheel is never missed.
+  const markerFrac = radius / r
+  const ringFracs = [...RINGS]
+  for (const offset of [-0.025, 0, 0.025]) {
+    const f = markerFrac + offset
+    if (f >= 0.16 && f <= 1.12 && ringFracs.every((x) => Math.abs(x - f) > 0.018)) ringFracs.push(f)
+  }
+  const bandsCount = ringFracs.length * 3
+  const ringRadii = ringFracs.map((frac) => RADIAL_STEPS.map((k) => r * (frac + k * 0.012)))
 
   // Reusable scratch buffers to eliminate per-frame heap allocations.
   const fftRe = new Float64Array(N)
   const fftIm = new Float64Array(N)
-  const rawBands = Array.from({ length: BANDS }, () => new Float64Array(N))
+  const rawBands = Array.from({ length: bandsCount }, () => new Float64Array(N))
   const reA = new Float64Array(HALF + 1)
   const imA = new Float64Array(HALF + 1)
   const reB = new Float64Array(HALF + 1)
   const imB = new Float64Array(HALF + 1)
-  const activeIdx = new Int32Array(BANDS)
+  const activeIdx = new Int32Array(bandsCount)
   const anchorCrossRe = new Float64Array(N)
   const anchorCrossIm = new Float64Array(N)
   const lastCrossRe = new Float64Array(N)
@@ -148,7 +157,7 @@ export function rotationTracker(width: number, height: number, center: Point, r:
   const settleProfile = new Float64Array(2 * maxSpan + 1)
 
   const makeSlot = (): Signature =>
-    Array.from({ length: BANDS }, () => ({
+    Array.from({ length: bandsCount }, () => ({
       re: new Float64Array(HALF + 1),
       im: new Float64Array(HALF + 1),
       weight: 0,
@@ -297,7 +306,11 @@ export function rotationTracker(width: number, height: number, center: Point, r:
     // By Parseval's theorem, spatial energy = energy / N, spatial RMS = sqrt(energy) / N.
     const spatialNorm = Math.sqrt(energy / N)
     const strength = spatialNorm / Math.sqrt(N)
-    const weight = Math.min(1, Math.max(0, (strength - 1.1) / 6)) * (isChroma ? 1.15 : 1)
+    // Colored features on a rotating wheel are immune to achromatic stationary specular sheen,
+    // so vivid opponent-chroma bands receive stronger weight proportional to their SNR.
+    const weight = isChroma
+      ? Math.min(3.5, Math.max(0, (strength - 1.2) / 4.5) * 2.6)
+      : Math.min(1, Math.max(0, (strength - 1.1) / 6))
     if (weight <= 0.001 || spatialNorm <= 1e-9) {
       dst.weight = 0
       return
@@ -318,7 +331,7 @@ export function rotationTracker(width: number, height: number, center: Point, r:
     const rowStride = width << 2
     let activeCount = 0
 
-    for (let m = 0; m < RINGS.length; m++) {
+    for (let m = 0; m < ringFracs.length; m++) {
       const radii = ringRadii[m]
       const lum = rawBands[m * 3]
       const chU = rawBands[m * 3 + 1]
@@ -462,11 +475,22 @@ export function rotationTracker(width: number, height: number, center: Point, r:
     saveHalfIm?: Float64Array,
   ) {
     let weights = 0
+    let chromaWeights = 0
+    for (let b = 0; b < bandsCount; b++) {
+      if (b % 3 !== 0) {
+        const w = ref[b].weight * now[b].weight
+        if (w > 0.001) chromaWeights += w
+      }
+    }
+    // When vivid rotating chromatic markers are present (e.g. a colored dot on smooth brushed metal),
+    // attenuate achromatic luminance bands so stationary specular highlights cannot pull the peak.
+    const lumScale = chromaWeights > 2.2 ? 0.22 : chromaWeights > 0.8 ? 0.55 : 1
     outRe.fill(0)
     outIm.fill(0)
-    for (let b = 0; b < BANDS; b++) {
-      const w = ref[b].weight * now[b].weight
-      if (w <= 0.001) continue
+    for (let b = 0; b < bandsCount; b++) {
+      const baseW = ref[b].weight * now[b].weight
+      if (baseW <= 0.001) continue
+      const w = b % 3 === 0 ? baseW * lumScale : baseW
       weights += w
       const ar = ref[b].re
       const ai = ref[b].im
@@ -567,9 +591,11 @@ export function rotationTracker(width: number, height: number, center: Point, r:
   let last: Signature | undefined
   let angleRad = 0
   let lastTime = 0
+  let lastDt = 0
   let omega = 0
   let accel = 0
   let seen = 0
+  let missed = 0
 
   return (pixels: Uint8ClampedArray, t: number) => {
     settle(pixels, seen === 0)
@@ -585,17 +611,20 @@ export function rotationTracker(width: number, height: number, center: Point, r:
       const okA = correlateAll(anchor, now, anchorCrossRe, anchorCrossIm, 0, anchorSpecRe, anchorSpecIm)
       if (!okA) {
         accel *= 0.5
+        missed++
         return null
       }
       const okL = correlateAll(last, now, lastCrossRe, lastCrossIm, angleRad)
-      const accelTerm = seen >= 3 ? Math.max(-0.45, Math.min(0.45, 0.5 * accel * dt * dt)) : 0
+      const gapRatio = lastDt > 0 ? dt / lastDt : 1
+      const accelTerm =
+        seen >= 3 && missed === 0 && gapRatio <= 2.2 ? Math.max(-0.45, Math.min(0.45, 0.5 * accel * dt * dt)) : 0
       const predictedRad = angleRad + omega * dt + accelTerm
       const predictedBin = predictedRad / RAD
       const estimate = Math.round(predictedBin)
       const rangeRad =
         seen < 2
           ? Math.PI
-          : Math.min(1.55, Math.max(0.44, Math.abs(omega * dt) * 0.7 + Math.abs(accelTerm) + 0.12))
+          : Math.min(2.35, Math.max(0.65, Math.abs(omega * dt) * 0.9 + Math.abs(accelTerm) + 0.25))
       const range = Math.min(HALF, Math.ceil(rangeRad / RAD))
       let best = -Infinity
       let bin = estimate
@@ -603,30 +632,74 @@ export function rotationTracker(width: number, height: number, center: Point, r:
         const idx = ((i % N) + N) % N
         const c = okL ? 0.72 * anchorCrossRe[idx] + 0.28 * lastCrossRe[idx] : anchorCrossRe[idx]
         const distRad = Math.abs(i - predictedBin) * RAD
-        const penalty = seen < 2 ? 0.018 * distRad : 0.68 * distRad * distRad
+        const penalty = seen < 2 ? 0.015 * distRad : (0.28 * distRad * distRad) / (1 + 0.35 * distRad * distRad)
         const v = c - penalty
         if (v > best) {
           bin = i
           best = v
         }
       }
-      const idx = ((bin % N) + N) % N
-      const mid = anchorCrossRe[idx]
-      const combined = okL ? 0.72 * mid + 0.28 * lastCrossRe[idx] : mid
-      quality = Math.min(1, Math.max(0, combined))
+      let idx = ((bin % N) + N) % N
+      let mid = anchorCrossRe[idx]
+      let combined = okL ? 0.72 * mid + 0.28 * lastCrossRe[idx] : mid
+      let recovered = false
+
+      // If local search failed (e.g. after a brief occlusion or sharp direction reversal),
+      // check for an unambiguous global peak in anchorCrossRe so we never alias by ±2π.
+      if (combined < 0.19 || mid < 0.085 || (missed >= 1 && mid < 0.28)) {
+        let gBest = -Infinity
+        let gIdx = 0
+        for (let k = 0; k < N; k++) {
+          if (anchorCrossRe[k] > gBest) {
+            gBest = anchorCrossRe[k]
+            gIdx = k
+          }
+        }
+        // Check distinctiveness outside a ±24° exclusion zone around the global peak.
+        const excl = Math.round((24 * Math.PI) / 180 / RAD)
+        let gSecond = -Infinity
+        for (let k = 0; k < N; k++) {
+          const d = Math.min(Math.abs(k - gIdx), N - Math.abs(k - gIdx))
+          if (d > excl && anchorCrossRe[k] > gSecond) gSecond = anchorCrossRe[k]
+        }
+        if (gBest >= 0.32 && gBest - gSecond >= 0.14) {
+          // Unwrap to the branch nearest angleRad (avoiding stale pre-reversal velocity aliasing).
+          const curBin = angleRad / RAD
+          let deltaBin = ((gIdx - curBin) % N + N) % N
+          if (deltaBin > HALF) deltaBin -= N
+          bin = Math.round(curBin + deltaBin)
+          idx = ((bin % N) + N) % N
+          mid = anchorCrossRe[idx]
+          combined = okL ? 0.72 * mid + 0.28 * lastCrossRe[idx] : mid
+          recovered = true
+        }
+      }
+
+      quality = Math.min(1, Math.max(0, recovered ? Math.max(mid, combined) : combined))
       if (quality < 0.19 || mid < 0.085) {
         accel *= 0.5
+        missed++
         return null
       }
       const refinedBin = refineSubBin(bin, anchorCrossRe)
       const measuredRad = refinedBin * RAD
-      const newOmega = (measuredRad - angleRad) / dt
-      if (seen >= 2) {
-        const instAccel = Math.max(-200, Math.min(200, (newOmega - omega) / dt))
-        accel = seen === 2 ? instAccel * 0.5 : 0.65 * accel + 0.35 * instAccel
+      if (recovered || missed >= 2 || gapRatio > 2.6) {
+        // Fresh velocity re-acquisition on the next consecutive frame prevents ±2π oscillation loops.
+        omega = 0
+        accel = 0
+      } else {
+        const newOmega = (measuredRad - angleRad) / dt
+        if (seen >= 2 && missed === 0) {
+          const instAccel = Math.max(-200, Math.min(200, (newOmega - omega) / dt))
+          accel = seen === 2 ? instAccel * 0.5 : 0.65 * accel + 0.35 * instAccel
+        } else {
+          accel = 0
+        }
+        omega = newOmega
       }
-      omega = newOmega
       angleRad = measuredRad
+      lastDt = missed === 0 ? dt : lastDt || dt
+      missed = 0
       pingIdx ^= 1
     }
     seen++
