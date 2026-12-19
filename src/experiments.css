@@ -57,6 +57,30 @@
 .xp-end {
   justify-content: flex-end;
 }
+.xp-danger {
+  color: #c5221f;
+}
+.xp-danger:hover {
+  color: #a50e0e;
+  background: rgba(197, 34, 31, 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  .xp-danger {
+    color: #f28b82;
+  }
+  .xp-danger:hover {
+    color: #f6aea9;
+    background: rgba(242, 139, 130, 0.14);
+  }
+}
+.xp-danger-solid {
+  background: #d93025;
+  color: #ffffff;
+  border-color: transparent;
+}
+.xp-danger-solid:hover {
+  background: #c5221f;
+}
 .xp-records {
   overflow: hidden;
 }

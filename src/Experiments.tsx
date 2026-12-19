@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   Plus,
   Printer,
+  Trash2,
 } from 'lucide-react'
 import { Field, Metric, Modal, Parameters } from './Fields'
 import {
@@ -104,7 +105,17 @@ function AddTrial({ lab, update, close }: { lab: Lab; update: Update; close: () 
   )
 }
 
-function TrialInfo({ row, save, close }: { row: Trial; save: (t: Trial) => void; close: () => void }) {
+function TrialInfo({
+  row,
+  save,
+  remove,
+  close,
+}: {
+  row: Trial
+  save: (t: Trial) => void
+  remove: () => void
+  close: () => void
+}) {
   const [note, setNote] = useState(row.note)
   const [excluded, setExcluded] = useState(!!row.excluded)
   const [why, setWhy] = useState(row.excluded)
@@ -156,15 +167,21 @@ function TrialInfo({ row, save, close }: { row: Trial; save: (t: Trial) => void;
             />
           </label>
         )}
-        <div className="actions xp-end">
-          <button onClick={close}>取消</button>
-          <button
-            className="primary"
-            disabled={excluded && !why.trim()}
-            onClick={() => save({ ...row, note: note.trim(), excluded: excluded ? why.trim() : '' })}
-          >
-            {row.excluded && !excluded ? '恢复并保存' : '保存修改'}
+        <div className="bar">
+          <button className="ghost xp-danger" onClick={remove}>
+            <Trash2 />
+            删除记录
           </button>
+          <div className="actions xp-end">
+            <button onClick={close}>取消</button>
+            <button
+              className="primary"
+              disabled={excluded && !why.trim()}
+              onClick={() => save({ ...row, note: note.trim(), excluded: excluded ? why.trim() : '' })}
+            >
+              {row.excluded && !excluded ? '恢复并保存' : '保存修改'}
+            </button>
+          </div>
         </div>
       </div>
     </Modal>
@@ -176,12 +193,18 @@ export function Records({ lab, update, go }: Props) {
   const { pts, done, fit } = summarize(rows)
   const [group, setGroup] = useState<number | null>(null)
   const [active, setActive] = useState<Trial | 'new' | null>(null)
+  const [removing, setRemoving] = useState<Trial | null>(null)
   const groups = new Map<number, number>()
   for (const r of rows) groups.set(grams(r), (groups.get(grams(r)) ?? 0) + (valid(r) ? 1 : 0))
   const masses = Array.from(groups).sort(([a], [b]) => a - b)
   const filter = group !== null && groups.has(group) ? group : null
   const visible = filter === null ? rows : rows.filter((r) => grams(r) === filter)
   const close = () => setActive(null)
+  function removeRow(id: string) {
+    update({ rows: lab.rows.filter((row) => row.id !== id) })
+    setRemoving(null)
+    setActive(null)
+  }
   return (
     <div className="xp-wrap">
       {rows.length > 0 && (
@@ -286,6 +309,14 @@ export function Records({ lab, update, go }: Props) {
                             {r.excluded ? '复核' : '详情'}
                             <ChevronRight />
                           </button>
+                          <button
+                            className="icon ghost xp-danger"
+                            title="删除记录"
+                            aria-label={'删除 ' + r.name}
+                            onClick={() => setRemoving(r)}
+                          >
+                            <Trash2 />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -326,11 +357,30 @@ export function Records({ lab, update, go }: Props) {
         <TrialInfo
           row={active}
           close={close}
+          remove={() => {
+            const target = active
+            close()
+            setRemoving(target)
+          }}
           save={(t) => {
             update({ rows: lab.rows.map((row) => (row.id === t.id ? t : row)) })
             close()
           }}
         />
+      )}
+      {removing && (
+        <Modal title="删除记录" close={() => setRemoving(null)}>
+          <p className="hint">
+            确定删除「<strong>{removing.name}</strong>」？删除后无法恢复。
+          </p>
+          <div className="actions xp-end">
+            <button onClick={() => setRemoving(null)}>取消</button>
+            <button className="xp-danger-solid" onClick={() => removeRow(removing.id)}>
+              <Trash2 />
+              确认删除
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   )
