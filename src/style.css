@@ -326,6 +326,7 @@ em {
   overflow: hidden;
 }
 .film video,
+.film canvas,
 .film svg {
   position: absolute;
   inset: 0;
@@ -335,6 +336,9 @@ em {
 }
 .film video {
   object-fit: fill;
+}
+.film canvas {
+  pointer-events: none;
 }
 .film svg {
   cursor: pointer;

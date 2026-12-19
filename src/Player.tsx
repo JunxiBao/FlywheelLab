@@ -89,6 +89,7 @@ export function Player({
   setError,
 }: Props) {
   const video = useRef<HTMLVideoElement>(null)
+  const playCanvas = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState([1280, 640])
   const [overlay, setOverlay] = useState(true)
   const [focus, setFocus] = useState<boolean | null>(null)
@@ -110,17 +111,8 @@ export function Player({
   const [ready, setReady] = useState(false)
   const [presented, setPresented] = useState<number | null>(null)
   const shown = useRef<number | null>(null)
-  // Refs for zero-React-overhead imperative SVG updates during video playback.
-  const maskCircleRef = useRef<SVGCircleElement>(null)
-  const shiftGroupRef = useRef<SVGGElement>(null)
-  const lineRef = useRef<SVGLineElement>(null)
-  const markerGroupRef = useRef<SVGGElement>(null)
-  const outerHaloRef = useRef<SVGCircleElement>(null)
-  const outerRingRef = useRef<SVGCircleElement>(null)
-  const reticleRef = useRef<SVGGElement>(null)
-  const reticleTicksRef = useRef<SVGPathElement>(null)
-  const reticleDotRef = useRef<SVGCircleElement>(null)
   const activeFrame = paused ? (presented !== frame ? null : presented) : (shown.current ?? presented)
+  const compositePlayback = !paused && ready && overlay && samples.length > 0
   const targeting = review || !!prompt
   const hideCenter = useId()
   const positions = useMemo(() => new Map(samples.map((s) => [Math.round(s.t * 1e6), s])), [samples])
@@ -247,8 +239,9 @@ export function Player({
     function atTarget() {
       if (stopped || v.seeking || v.readyState < 2) return false
       if (frameAt(stamps, v.currentTime) === frame) return true
-      // Safari / MOV decoders may settle a few milliseconds off the packet PTS.
-      return Math.abs(v.currentTime - t) <= Math.max(0.015, frameSpan * 0.65)
+      // Safari / MOV decoders may settle a few milliseconds off the packet PTS,
+      // but never accept an adjacent frame (cap strictly below half a frame).
+      return Math.abs(v.currentTime - t) <= Math.min(0.006, frameSpan * 0.45)
     }
     // Some decoders do not deliver a new RVFC for a seek within a single frame.
     function settle() {
@@ -273,7 +266,7 @@ export function Player({
           if (
             atTarget() &&
             (frameAt(stamps, meta.mediaTime) === frame ||
-              Math.abs(meta.mediaTime - t) <= Math.max(0.015, frameSpan * 0.65))
+              Math.abs(meta.mediaTime - t) <= Math.min(0.006, frameSpan * 0.45))
           ) {
             flushSync(() => show(frame))
           } else videoId = v.requestVideoFrameCallback(arrived)
@@ -286,7 +279,24 @@ export function Player({
       return cleanup
     }
     let lastUiSync = 0
-    function applyOverlay(n: number) {
+    // Atomic single-canvas compositing during playback: draws the latched video frame and
+    // its matching tracking reticle into the same bitmap so Safari/Chrome hardware video layers
+    // can never run 1–2 frames ahead of the DOM SVG overlay.
+    function drawComposite(n: number) {
+      const canvas = playCanvas.current
+      if (!canvas || v.readyState < 2 || !w || !h) return
+      const scale = Math.min(1, 1440 / Math.max(w, h))
+      const cw = Math.max(1, Math.round(w * scale))
+      const ch = Math.max(1, Math.round(h * scale))
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw
+        canvas.height = ch
+      }
+      const ctx = canvas.getContext('2d', { alpha: false })
+      if (!ctx) return
+      ctx.setTransform(scale, 0, 0, scale, 0, 0)
+      ctx.drawImage(v, 0, 0, w, h)
+
       const sample = positions.get(Math.round(stamps[n] * 1e6))
       const sdx = sample?.dx ?? 0
       const sdy = sample?.dy ?? 0
@@ -301,61 +311,122 @@ export function Player({
           ? marker
           : null
       const col = st === 'uncertain' ? '#ffc557' : st === 'corrected' ? '#7fd2ff' : '#74ffce'
-      if (shiftGroupRef.current) {
-        shiftGroupRef.current.setAttribute('transform', 'translate(' + sdx + ' ' + sdy + ')')
+      const pxScale = u * 1.15
+
+      ctx.save()
+      if (pt) {
+        ctx.beginPath()
+        ctx.rect(0, 0, w, h)
+        ctx.arc(pt.x, pt.y, 19 * u, 0, Math.PI * 2, true)
+        ctx.clip('evenodd')
       }
-      if (!pt) {
-        if (markerGroupRef.current) markerGroupRef.current.style.display = 'none'
-        if (lineRef.current) lineRef.current.style.display = 'none'
-        if (maskCircleRef.current) maskCircleRef.current.setAttribute('r', '0')
-        return true
+      if (wheel) {
+        ctx.beginPath()
+        ctx.arc(wheel.x + sdx, wheel.y + sdy, wheel.r, 0, Math.PI * 2)
+        ctx.strokeStyle = 'rgba(17,19,29,0.72)'
+        ctx.lineWidth = 3.6 * pxScale
+        ctx.stroke()
+        ctx.strokeStyle = '#b9b3ff'
+        ctx.lineWidth = 1.6 * pxScale
+        ctx.stroke()
       }
-      // If the marker SVG nodes are not mounted yet (e.g. playback started on a missing frame),
-      // let React mount them once, then subsequent frames update imperatively.
-      if (!outerRingRef.current || !markerGroupRef.current) return false
-      const sx = String(pt.x)
-      const sy = String(pt.y)
-      markerGroupRef.current.style.display = ''
-      markerGroupRef.current.setAttribute('stroke-dasharray', st === 'uncertain' ? '5 4' : '')
-      outerHaloRef.current?.setAttribute('cx', sx)
-      outerHaloRef.current?.setAttribute('cy', sy)
-      outerRingRef.current.setAttribute('cx', sx)
-      outerRingRef.current.setAttribute('cy', sy)
-      outerRingRef.current.setAttribute('stroke', col)
-      if (reticleRef.current) {
-        reticleRef.current.setAttribute('transform', 'translate(' + sx + ' ' + sy + ') scale(' + u + ')')
+      if (center) {
+        const cx = center.x + sdx
+        const cy = center.y + sdy
+        if (radius > 0) {
+          ctx.save()
+          ctx.setLineDash([5 * pxScale, 5 * pxScale])
+          ctx.beginPath()
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+          ctx.strokeStyle = 'rgba(18,22,26,0.7)'
+          ctx.lineWidth = 3 * pxScale
+          ctx.stroke()
+          ctx.strokeStyle = '#79ffce'
+          ctx.lineWidth = 1.25 * pxScale
+          ctx.stroke()
+          ctx.restore()
+        }
+        ctx.strokeStyle = '#fdfdfd'
+        ctx.lineWidth = 2 * u
+        ctx.beginPath()
+        ctx.arc(cx, cy, 10 * u, 0, Math.PI * 2)
+        ctx.moveTo(cx - 20 * u, cy)
+        ctx.lineTo(cx - 5 * u, cy)
+        ctx.moveTo(cx + 5 * u, cy)
+        ctx.lineTo(cx + 20 * u, cy)
+        ctx.moveTo(cx, cy - 20 * u)
+        ctx.lineTo(cx, cy - 5 * u)
+        ctx.moveTo(cx, cy + 5 * u)
+        ctx.lineTo(cx, cy + 20 * u)
+        ctx.stroke()
       }
-      reticleTicksRef.current?.setAttribute('stroke', col)
-      reticleDotRef.current?.setAttribute('fill', col)
-      if (maskCircleRef.current) {
-        maskCircleRef.current.setAttribute('cx', sx)
-        maskCircleRef.current.setAttribute('cy', sy)
-        maskCircleRef.current.setAttribute('r', String(19 * u))
+      if (pt && center) {
+        ctx.beginPath()
+        ctx.moveTo(center.x + sdx, center.y + sdy)
+        ctx.lineTo(pt.x, pt.y)
+        ctx.strokeStyle = col
+        ctx.lineWidth = 1.8 * u
+        ctx.stroke()
       }
-      if (lineRef.current && center) {
-        lineRef.current.style.display = ''
-        lineRef.current.setAttribute('x1', String(center.x + sdx))
-        lineRef.current.setAttribute('y1', String(center.y + sdy))
-        lineRef.current.setAttribute('x2', sx)
-        lineRef.current.setAttribute('y2', sy)
-        lineRef.current.setAttribute('stroke', col)
+      ctx.restore()
+
+      if (pt) {
+        ctx.save()
+        if (st === 'uncertain') ctx.setLineDash([5 * pxScale, 4 * pxScale])
+        ctx.beginPath()
+        ctx.arc(pt.x, pt.y, 23 * u, 0, Math.PI * 2)
+        ctx.strokeStyle = '#0a1116'
+        ctx.lineWidth = 4 * pxScale
+        ctx.stroke()
+        ctx.strokeStyle = col
+        ctx.lineWidth = 2 * pxScale
+        ctx.stroke()
+        ctx.setLineDash([])
+        // Inner reticle ticks
+        ctx.beginPath()
+        ctx.moveTo(pt.x - 21 * u, pt.y)
+        ctx.lineTo(pt.x - 15 * u, pt.y)
+        ctx.moveTo(pt.x + 15 * u, pt.y)
+        ctx.lineTo(pt.x + 21 * u, pt.y)
+        ctx.moveTo(pt.x, pt.y - 21 * u)
+        ctx.lineTo(pt.x, pt.y - 15 * u)
+        ctx.moveTo(pt.x, pt.y + 15 * u)
+        ctx.lineTo(pt.x, pt.y + 21 * u)
+        ctx.strokeStyle = '#0a1116'
+        ctx.lineWidth = 3.2 * u
+        ctx.stroke()
+        ctx.strokeStyle = col
+        ctx.lineWidth = 1.5 * u
+        ctx.stroke()
+        // Center pinpoint dot
+        ctx.beginPath()
+        ctx.arc(pt.x, pt.y, 3.4 * u, 0, Math.PI * 2)
+        ctx.fillStyle = '#0a1116'
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(pt.x, pt.y, 2.1 * u, 0, Math.PI * 2)
+        ctx.fillStyle = col
+        ctx.fill()
+        ctx.restore()
       }
-      return true
     }
     function sync(time: number, nowMs: number) {
       if (stopped || v.seeking || v.ended) return
       const n = frameAt(stamps, time)
-      if (n === shown.current) return
+      const changed = n !== shown.current
       shown.current = n
-      if (!applyOverlay(n)) {
+      if (compositePlayback) {
+        drawComposite(n)
+      } else if (changed) {
         flushSync(() => setPresented(n))
       }
-      // Throttle workspace/chart React updates (~12 Hz) via low-priority transition so heavy
-      // Plot/Metrics re-renders never stall the video frame overlay behind the GPU video layer.
-      if (nowMs - lastUiSync >= 80) {
+      if (changed && nowMs - lastUiSync >= 80) {
         lastUiSync = nowMs
         startTransition(() => setFrame(n))
       }
+    }
+    if (compositePlayback) {
+      drawComposite(shown.current ?? frame)
     }
     if (v.paused) {
       if (v.ended || frame >= last) {
@@ -372,10 +443,8 @@ export function Player({
     if (hasCallback) {
       const follow: VideoFrameRequestCallback = (now, metadata) => {
         if (stopped) return
-        // Compensate if the callback fired after the video frame's presentationTime (common in Safari/busy frames).
-        const lateSec = Math.max(0, (now - metadata.presentationTime) / 1000) * rate
-        const effective = metadata.mediaTime + Math.min(frameSpan * 1.5, lateSec)
-        sync(effective, now)
+        // With atomic canvas compositing, drawImage(v) captures the exact frame at metadata.mediaTime.
+        sync(metadata.mediaTime, now)
         if (!stopped) videoId = v.requestVideoFrameCallback(follow)
       }
       videoId = v.requestVideoFrameCallback(follow)
@@ -388,7 +457,7 @@ export function Player({
       animationId = requestAnimationFrame(tick)
     }
     return cleanup
-  }, [ready, stamps, paused, paused ? frame : -1, rate, positions, center, marker, start, u])
+  }, [ready, stamps, paused, paused ? frame : -1, rate, compositePlayback, positions, center, marker, wheel, radius, start, u, w, h])
   // Arrow keys nudge the last-touched handle by 1 video pixel (Shift = 5) for pixel-exact centring.
   useEffect(() => {
     if (!dragEnabled || !onDrag) return
@@ -422,12 +491,8 @@ export function Player({
     if (!paused) {
       const v = video.current
       v?.pause()
-      const idx = shown.current ?? (v && stamps.length ? frameAt(stamps, v.currentTime) : null)
-      if (idx !== null) {
-        shown.current = idx
-        setPresented(idx)
-        setFrame(idx)
-      }
+      const idx = v && stamps.length ? frameAt(stamps, v.currentTime) : shown.current
+      if (idx !== null) setFrame(idx)
     }
     setPaused(!paused)
   }
@@ -565,6 +630,7 @@ export function Player({
               }}
               onError={() => setError('此设备无法播放该文件，请转为 H.264 MP4 后导入。')}
             />
+            <canvas ref={playCanvas} style={{ display: compositePlayback ? 'block' : 'none' }} />
             <svg
               className={svgClass}
               viewBox={'0 0 ' + w + ' ' + h}
@@ -578,18 +644,18 @@ export function Player({
                 if (!dragRef.current && hovered) setHovered(null)
               }}
             >
-              {point && (
+              {!compositePlayback && point && (
                 <defs>
                   <mask id={hideCenter} maskUnits="userSpaceOnUse" x={0} y={0} width={w} height={h}>
                     <rect fill="white" x={0} y={0} width={w} height={h} />
-                    <circle ref={maskCircleRef} fill="black" cx={point.x} cy={point.y} r={19 * u} />
+                    <circle fill="black" cx={point.x} cy={point.y} r={19 * u} />
                   </mask>
                 </defs>
               )}
-              {activeFrame !== null && (overlay || targeting) && (
+              {!compositePlayback && activeFrame !== null && (overlay || targeting) && (
                 <g fill="none">
                   <g mask={point ? 'url(#' + hideCenter + ')' : undefined}>
-                    <g ref={shiftGroupRef} transform={'translate(' + dx + ' ' + dy + ')'}>
+                    <g transform={'translate(' + dx + ' ' + dy + ')'}>
                       {wheel && (
                         <g fill="none" stroke="#11131d">
                           <circle
@@ -646,7 +712,6 @@ export function Player({
                     </g>
                     {point && center && (
                       <line
-                        ref={lineRef}
                         x1={center.x + dx}
                         y1={center.y + dy}
                         x2={point.x}
@@ -657,9 +722,8 @@ export function Player({
                     )}
                   </g>
                   {point && (
-                    <g ref={markerGroupRef} strokeDasharray={status === 'uncertain' ? '5 4' : undefined}>
+                    <g strokeDasharray={status === 'uncertain' ? '5 4' : undefined}>
                       <circle
-                        ref={outerHaloRef}
                         cx={point.x}
                         cy={point.y}
                         r={23 * u}
@@ -668,7 +732,6 @@ export function Player({
                         vectorEffect="non-scaling-stroke"
                       />
                       <circle
-                        ref={outerRingRef}
                         cx={point.x}
                         cy={point.y}
                         r={23 * u}
@@ -677,7 +740,6 @@ export function Player({
                         vectorEffect="non-scaling-stroke"
                       />
                       <g
-                        ref={reticleRef}
                         transform={'translate(' + point.x + ' ' + point.y + ') scale(' + u + ')'}
                         strokeDasharray="none"
                       >
@@ -687,13 +749,12 @@ export function Player({
                           strokeWidth="3.2"
                         />
                         <path
-                          ref={reticleTicksRef}
                           d="M-21 0h6 M15 0h6 M0 -21v6 M0 15v6"
                           stroke={color}
                           strokeWidth="1.5"
                         />
                         <circle r="3.4" fill="#0a1116" stroke="none" />
-                        <circle ref={reticleDotRef} r="2.1" fill={color} stroke="none" />
+                        <circle r="2.1" fill={color} stroke="none" />
                       </g>
                     </g>
                   )}
