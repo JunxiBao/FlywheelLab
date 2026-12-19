@@ -359,24 +359,24 @@ function Session({
     const line = valid.map((p) => ({ x: p.t, y: p.theta - p.residual }))
     if (chart === 0)
       return [
-        { name: '局部角速度', kind: 'line' as const, color: '#60dfc4', data: dots },
+        { name: '局部角速度', kind: 'line' as const, color: '#007b83', data: dots },
         {
           name: '整段拟合',
           kind: 'line' as const,
-          color: '#a099ff',
+          color: '#0b57d0',
           data: valid.map((p) => ({ x: p.t, y: p.omega })),
         },
       ]
     return chart === 1
       ? [
-          { name: '观测值', kind: 'dots' as const, color: '#60dfc4', data: dots },
-          { name: '二次拟合', kind: 'line' as const, color: '#a099ff', data: line },
+          { name: '观测值', kind: 'dots' as const, color: '#007b83', data: dots },
+          { name: '二次拟合', kind: 'line' as const, color: '#0b57d0', data: line },
         ]
       : [
           {
             name: ['拟合值', '', '观测 − 拟合', '恒定 α'][chart],
             kind: chart === 0 ? ('area' as const) : ('line' as const),
-            color: chart === 2 ? '#62e1bd' : '#a099ff',
+            color: chart === 2 ? '#007b83' : '#0b57d0',
             data: dots,
           },
         ]

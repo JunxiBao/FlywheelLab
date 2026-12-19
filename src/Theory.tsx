@@ -47,37 +47,37 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
           <svg viewBox="0 0 520 330" role="img" aria-label="内外半径与转轴偏距示意图">
             <defs>
               <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse">
-                <path d="M 18 0 L 0 0 0 18" stroke="#2a2b33" strokeWidth=".7" fill="none" />
+                <path d="M 18 0 L 0 0 0 18" stroke="#eceef0" strokeWidth=".8" fill="none" />
               </pattern>
             </defs>
             <rect width="100%" height="100%" fill="url(#grid)" />
-            <g transform="translate(260 165)" fill="none" stroke="#a098ff">
+            <g transform="translate(260 165)" fill="none" stroke="#0b57d0">
               <circle
                 r={(1 + ratio) * 65}
-                stroke="#a098ff"
-                strokeOpacity=".16"
+                stroke="#9dd2ff"
+                strokeOpacity=".45"
                 strokeWidth={Math.max(1, (1 - ratio) * 130)}
               />
-              <circle r="130" />
-              <circle r={ratio * 130} />
-              <path d="M-140 0H140 M0 -140V140" strokeDasharray="5 6" opacity=".5" />
-              <circle r="3" fill="#eee" />
-              <path d="M0 0L91.924 -91.924H160" stroke="#a098ff" strokeWidth="2" />
-              <text x="166" y="-87" fill="#c8c5ff" stroke="none">
+              <circle r="130" stroke="#0b57d0" strokeWidth="1.5" />
+              <circle r={ratio * 130} stroke="#007b83" strokeWidth="1.5" />
+              <path d="M-140 0H140 M0 -140V140" stroke="#727676" strokeDasharray="5 6" opacity=".55" />
+              <circle r="3.5" fill="#1f1f1f" stroke="none" />
+              <path d="M0 0L91.924 -91.924H160" stroke="#0b57d0" strokeWidth="2" />
+              <text x="166" y="-87" fill="#0b57d0" stroke="none" fontWeight="500">
                 Rₒ
               </text>
               <path
                 d={'M0 0L' + -91.924 * ratio + ' ' + -91.924 * ratio + 'H-165'}
-                stroke="#5ce4c2"
+                stroke="#007b83"
                 strokeWidth="2"
               />
-              <text x="-190" y={-91.924 * ratio + 4} fill="#5ce4c2" stroke="none">
+              <text x="-190" y={-91.924 * ratio + 4} fill="#007b83" stroke="none" fontWeight="500">
                 Rᵢ
               </text>
-              <g transform={'translate(' + offset + ' 0)'} stroke="#ffdd99">
-                <circle r="8" />
-                <path d="M0 -16V16M-16 0H16M0 10V95H174" />
-                <text x="115" y="88" fill="#ffdd99" stroke="none">
+              <g transform={'translate(' + offset + ' 0)'} stroke="#c26401">
+                <circle r="8" strokeWidth="1.8" />
+                <path d="M0 -16V16M-16 0H16M0 10V95H174" strokeWidth="1.6" />
+                <text x="115" y="88" fill="#c26401" stroke="none" fontWeight="500">
                   旋转轴
                 </text>
               </g>

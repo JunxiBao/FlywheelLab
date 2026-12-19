@@ -482,10 +482,10 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
                   {
                     kind: 'line',
                     name: '线性拟合',
-                    color: '#9e97ff',
+                    color: '#0b57d0',
                     data: bounds.map((x) => ({ x, y: fit.slope * x + fit.intercept })),
                   },
-                  { kind: 'dots', name: '有效试次', color: '#5ce4c2', data: pts },
+                  { kind: 'dots', name: '有效试次', color: '#007b83', data: pts },
                 ]}
               />
             </div>
@@ -498,13 +498,13 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
                   {
                     kind: 'line',
                     name: '零线',
-                    color: '#707484',
+                    color: '#9aa0a6',
                     data: bounds.map((x) => ({ x, y: 0 })),
                   },
                   {
                     kind: 'dots',
                     name: '实测 − 拟合',
-                    color: '#ffc08d',
+                    color: '#c26401',
                     data: pts.map((p, i) => ({ x: p.x, y: fit.residuals[i] })),
                   },
                 ]}

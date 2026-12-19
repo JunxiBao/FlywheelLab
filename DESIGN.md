@@ -1,121 +1,88 @@
 ---
-version: alpha
-name: Linear-design-analysis
-description: "A near-black product-focused marketing canvas built around #010102 (the deepest dark surface of any tool in this collection), light gray text (#f7f8f8), and the signature Linear lavender-blue (#5e6ad2) used as the single chromatic accent. The system reads as software-craft documentation: dense, technical, and quietly luxurious. Display type is set in the Linear custom sans (SF Pro Display fallback) at 500–700 with measured negative tracking. Cards live as charcoal panels (#0f1011) with hairline borders. The accent lavender appears on the brand mark, focus rings, and a few intentional CTAs — never decoratively. Page rhythm leans on product UI screenshots framed in dark panels rather than atmospheric color."
+version: "DESIGN.md Pro"
+name: Gemini Analysis
+analyzedBy: getdesign.md
+license: "getdesign.md License — https://getdesign.md/license"
+# Third-party analysis, not affiliated with Gemini. Keep the analyzedBy and license lines when copying or sharing this file.
+description: "An analysis of Gemini's design language — a signed-out AI chat shell on warm off-white, where a white left rail, one floating white prompt pill and a soft sky-blue glow carry the whole page, every control is a fully rounded pill, the only fill color is a pale sky blue on Sign in and Download, and Google blue is kept for text links."
 
 colors:
-  primary: "#5e6ad2"
-  on-primary: "#ffffff"
-  primary-hover: "#828fff"
-  primary-focus: "#5e69d1"
-  ink: "#f7f8f8"
-  ink-muted: "#d0d6e0"
-  ink-subtle: "#8a8f98"
-  ink-tertiary: "#62666d"
-  canvas: "#010102"
-  surface-1: "#0f1011"
-  surface-2: "#141516"
-  surface-3: "#18191a"
-  surface-4: "#191a1b"
-  hairline: "#23252a"
-  hairline-strong: "#34343a"
-  hairline-tertiary: "#3e3e44"
-  inverse-canvas: "#ffffff"
-  inverse-surface-1: "#f5f6f6"
-  inverse-surface-2: "#f6f7f7"
-  inverse-ink: "#000000"
-  brand-secure: "#7a7fad"
-  semantic-success: "#27a644"
-  semantic-overlay: "#000000"
+  primary: "#9dd2ff"
+  on-primary: "#000000"
+  link: "#0b57d0"
+  glow: "#c2e2fd"
+  canvas: "#faf9f9"
+  surface: "#ffffff"
+  surface-chip: "#f2f0f0"
+  ink: "#1f1f1f"
+  ink-black: "#000000"
+  ink-muted: "#444746"
+  ink-icon: "#727676"
+  ink-quiet: "#737373"
+  on-image: "#ffffff"
 
 typography:
-  display-xl:
-    fontFamily: Linear Display
-    fontSize: 80px
-    fontWeight: 600
-    lineHeight: 1.05
-    letterSpacing: -3.0px
-  display-lg:
-    fontFamily: Linear Display
-    fontSize: 56px
-    fontWeight: 600
-    lineHeight: 1.10
-    letterSpacing: -1.8px
-  display-md:
-    fontFamily: Linear Display
-    fontSize: 40px
-    fontWeight: 600
-    lineHeight: 1.15
-    letterSpacing: -1.0px
-  headline:
-    fontFamily: Linear Display
-    fontSize: 28px
-    fontWeight: 600
-    lineHeight: 1.20
-    letterSpacing: -0.6px
-  card-title:
-    fontFamily: Linear Display
-    fontSize: 22px
-    fontWeight: 500
-    lineHeight: 1.25
-    letterSpacing: -0.4px
-  subhead:
-    fontFamily: Linear Display
-    fontSize: 20px
-    fontWeight: 400
-    lineHeight: 1.40
-    letterSpacing: -0.2px
-  body-lg:
-    fontFamily: Linear Text
-    fontSize: 18px
-    fontWeight: 400
-    lineHeight: 1.50
-    letterSpacing: -0.1px
-  body:
-    fontFamily: Linear Text
-    fontSize: 16px
-    fontWeight: 400
-    lineHeight: 1.50
-    letterSpacing: -0.05px
-  body-sm:
-    fontFamily: Linear Text
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 1.50
+  display:
+    fontFamily: Google Sans Flex
+    fontSize: 36px
+    fontWeight: 320
+    lineHeight: 44px
     letterSpacing: 0
-  caption:
-    fontFamily: Linear Text
-    fontSize: 12px
+  heading:
+    fontFamily: Google Sans Flex
+    fontSize: 28px
+    fontWeight: 350
+    lineHeight: 36px
+    letterSpacing: 0
+  body-lg:
+    fontFamily: Google Sans Flex
+    fontSize: 17px
     fontWeight: 400
-    lineHeight: 1.40
+    lineHeight: 24px
+    letterSpacing: 0
+  body:
+    fontFamily: Google Sans Flex
+    fontSize: 15px
+    fontWeight: 400
+    lineHeight: 20px
+    letterSpacing: 0
+  location:
+    fontFamily: Google Sans Flex
+    fontSize: 15px
+    fontWeight: 370
+    lineHeight: 20px
+    letterSpacing: 0
+  card-title:
+    fontFamily: Google Sans Flex
+    fontSize: 15px
+    fontWeight: 540
+    lineHeight: 20px
     letterSpacing: 0
   button:
-    fontFamily: Linear Text
+    fontFamily: Google Sans Flex
     fontSize: 14px
     fontWeight: 500
-    lineHeight: 1.20
+    lineHeight: 20px
     letterSpacing: 0
-  eyebrow:
-    fontFamily: Linear Text
-    fontSize: 13px
-    fontWeight: 500
-    lineHeight: 1.30
-    letterSpacing: 0.4px
-  mono:
-    fontFamily: Linear Mono
+  label:
+    fontFamily: Google Sans Flex
     fontSize: 13px
     fontWeight: 400
-    lineHeight: 1.50
+    lineHeight: 17px
+    letterSpacing: 0
+  label-strong:
+    fontFamily: Google Sans Flex
+    fontSize: 13px
+    fontWeight: 540
+    lineHeight: 17px
     letterSpacing: 0
 
 rounded:
-  xs: 4px
-  sm: 6px
-  md: 8px
-  lg: 12px
-  xl: 16px
-  xxl: 24px
-  pill: 9999px
+  none: 0px
+  sm: 20px
+  md: 28px
+  lg: 32px
+  xl: 40px
   full: 9999px
 
 spacing:
@@ -125,265 +92,269 @@ spacing:
   md: 16px
   lg: 24px
   xl: 32px
-  xxl: 48px
-  section: 96px
+  xxl: 40px
+  section: 60px
 
 components:
-  button-primary:
+  button-sign-in-top:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 8px 14px
-  button-primary-pressed:
-    backgroundColor: "{colors.primary-focus}"
+    rounded: "{rounded.full}"
+    padding: 0 12px
+    height: 36px
+  button-sign-in-rail:
+    backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.button}"
-    rounded: "{rounded.md}"
-  button-primary-hover:
-    backgroundColor: "{colors.primary-hover}"
+    rounded: "{rounded.full}"
+    padding: 0 12px
+    height: 36px
+    width: 258px
+  button-get-app-top:
+    backgroundColor: "{colors.surface-chip}"
+    textColor: "{colors.ink-black}"
+    typography: "{typography.button}"
+    rounded: "{rounded.full}"
+    padding: 0 12px 0 8px
+    height: 36px
+  button-get-app-rail:
+    backgroundColor: "{colors.surface-chip}"
+    textColor: "{colors.ink-black}"
+    typography: "{typography.button}"
+    rounded: "{rounded.full}"
+    padding: 0 12px 0 8px
+    height: 36px
+    width: 258px
+  button-download:
+    backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
-    typography: "{typography.button}"
-    rounded: "{rounded.md}"
-  button-secondary:
-    backgroundColor: "{colors.surface-1}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 8px 14px
-  button-tertiary:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 8px 14px
-  button-inverse:
-    backgroundColor: "{colors.inverse-canvas}"
-    textColor: "{colors.inverse-ink}"
-    typography: "{typography.button}"
-    rounded: "{rounded.md}"
-    padding: 8px 14px
-  pricing-card:
-    backgroundColor: "{colors.surface-1}"
-    textColor: "{colors.ink}"
     typography: "{typography.body}"
-    rounded: "{rounded.lg}"
-    padding: 24px
-  pricing-card-featured:
-    backgroundColor: "{colors.surface-2}"
-    textColor: "{colors.ink}"
+    rounded: "{rounded.full}"
+    padding: 0 16px
+    height: 48px
+  button-text-link:
+    textColor: "{colors.link}"
+    typography: "{typography.button}"
+    rounded: "{rounded.full}"
+    padding: 0 12px
+    height: 40px
+  button-model-picker:
+    textColor: "{colors.ink-muted}"
+    typography: "{typography.button}"
+    rounded: "{rounded.full}"
+    padding: 0 16px
+    height: 40px
+  button-icon-upload:
+    textColor: "{colors.ink-icon}"
+    rounded: "{rounded.full}"
+    padding: 4px
+    size: 32px
+  button-icon-dictate:
+    textColor: "{colors.ink-black}"
+    rounded: "{rounded.full}"
+    padding: 4px
+    size: 32px
+  button-rail-toggle:
+    textColor: "{colors.ink-quiet}"
+    rounded: "{rounded.full}"
+    padding: 6px
+    size: 36px
+  card-qr:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink-black}"
     typography: "{typography.body}"
-    rounded: "{rounded.lg}"
-    padding: 24px
-  feature-card:
-    backgroundColor: "{colors.surface-1}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.lg}"
-    padding: 24px
-  product-screenshot-card:
-    backgroundColor: "{colors.surface-1}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: 16px
+    width: 156px
+    height: 188px
+  card-image-template:
+    backgroundColor: "{colors.surface-chip}"
+    textColor: "{colors.on-image}"
+    typography: "{typography.card-title}"
     rounded: "{rounded.xl}"
-    padding: 24px
-  testimonial-card:
-    backgroundColor: "{colors.surface-1}"
+    padding: 18px
+    width: 117px
+    height: 156px
+  card-thumbnail-tile:
+    backgroundColor: "{colors.surface-chip}"
+    rounded: "{rounded.sm}"
+    width: 49px
+    height: 69px
+  card-see-more:
+    rounded: "{rounded.md}"
+    padding: 8px
+    width: 117px
+    height: 156px
+  panel-device-showcase:
+    rounded: "{rounded.xl}"
+    width: 440px
+    height: 330px
+  input-prompt:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
     typography: "{typography.body-lg}"
     rounded: "{rounded.lg}"
-    padding: 32px
-  customer-logo-tile:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-subtle}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.xs}"
-    padding: 16px
-  text-input:
-    backgroundColor: "{colors.surface-1}"
+    height: 64px
+    width: 660px
+  input-prompt-images:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.md}"
-    padding: 8px 12px
-  text-input-focused:
-    backgroundColor: "{colors.surface-1}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.md}"
-    padding: 8px 12px
-  pricing-tab-default:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-subtle}"
-    typography: "{typography.button}"
-    rounded: "{rounded.pill}"
-    padding: 6px 14px
-  pricing-tab-selected:
-    backgroundColor: "{colors.surface-2}"
-    textColor: "{colors.ink}"
-    typography: "{typography.button}"
-    rounded: "{rounded.pill}"
-    padding: 6px 14px
-  cta-banner:
-    backgroundColor: "{colors.surface-1}"
-    textColor: "{colors.ink}"
-    typography: "{typography.headline}"
+    typography: "{typography.body-lg}"
     rounded: "{rounded.lg}"
-    padding: 48px
-  changelog-row:
-    backgroundColor: "{colors.canvas}"
+    height: 64px
+    width: 628px
+  nav-rail:
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.xs}"
-    padding: 24px 0
-  status-badge:
-    backgroundColor: "{colors.surface-2}"
+    padding: 60px 0 8px
+    width: 288px
+  nav-rail-item:
+    textColor: "{colors.ink-black}"
+    typography: "{typography.label}"
+    rounded: "{rounded.full}"
+    padding: 0 8px 0 6px
+    height: 32px
+  nav-rail-item-active:
+    backgroundColor: "{colors.surface-chip}"
+    textColor: "{colors.ink-black}"
+    typography: "{typography.label-strong}"
+    rounded: "{rounded.full}"
+    padding: 0 8px 0 6px
+    height: 32px
+  nav-top-bar:
+    textColor: "{colors.link}"
+    height: 48px
+  nav-location-footer:
+    textColor: "{colors.link}"
+    typography: "{typography.location}"
+    padding: 0 0 0 6px
+  rail-sign-in-notice:
+    textColor: "{colors.ink-black}"
+    typography: "{typography.label}"
+    padding: 8px
+    height: 36px
+  hero-greeting:
+    textColor: "{colors.ink}"
+    typography: "{typography.display}"
+  page-header:
+    textColor: "{colors.ink}"
+    typography: "{typography.heading}"
+  glow-backdrop:
+    backgroundColor: "{colors.glow}"
+  legal-footer:
     textColor: "{colors.ink-muted}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.pill}"
-    padding: 2px 8px
-  top-nav:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.xs}"
-    height: 56px
-  footer:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink-subtle}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.xs}"
-    padding: 64px 32px
+    typography: "{typography.label}"
 ---
 
 ## Overview
 
-Linear's marketing canvas is the deepest dark surface in this collection — `{colors.canvas}` is #010102, essentially pure black with a faint blue tint. On top sits a four-step surface ladder (`{colors.surface-1}` through `{colors.surface-4}`) for cards, panels, and lifted tiles, with hairline borders running from `{colors.hairline}` (#23252a) up through `{colors.hairline-strong}` and `{colors.hairline-tertiary}`. Light gray text (`{colors.ink}` #f7f8f8) carries the body and headlines.
+Gemini, seen signed out, is not a marketing site but the product shell itself. Every page sits on the same frame: a 288px white left rail with "New chat", "Images" and a "Sign in to save activity" notice at the top, "About Gemini", "For Business", "Subscriptions" and "Settings" near the bottom, then a location line and two full-width pills. To the right, the main area is a warm off-white `{colors.canvas}` with a short row of actions in the top right and a single centred task.
 
-The single chromatic accent is **Linear lavender-blue** `{colors.primary}` (#5e6ad2) — used on the brand mark, focus rings, and the primary CTA button. A lighter hover state (`{colors.primary-hover}` #828fff) and a focus-tinted variant (`{colors.primary-focus}` #5e69d1) extend the same hue. Linear avoids saturated greens, oranges, reds, etc. on the marketing canvas — the only semantic color is `{colors.semantic-success}` (#27a644) for status pills and the rare success indicator.
+That task is drawn with very little. On /app it is a light-weight 36px greeting, "Hi, I'm Gemini. Where should we start?", above a 64px white prompt pill. On /images it is a small banana icon, "Create images" and a row of tall photo cards under the same pill. On /app/download it becomes two text-and-picture rows, "Gemini on your Mac" and "Gemini on your phone". Behind the centred content a soft sky-blue glow spreads out from under the prompt and fades into the canvas, the only atmosphere on the page.
 
-Display type runs Linear's custom sans (with `SF Pro Display` fallback) at weight 500–700 with negative letter-spacing scaling from -3.0px at 80px down to 0 at body. The body family is Linear's text cut, and a Linear Mono is reserved for code snippets in product screenshots.
-
-The page rhythm is **dense product screenshots** — Linear's marketing leads with high-fidelity captures of the product UI (issue list, project view, dashboard) framed in `{colors.surface-1}` panels with `{rounded.xl}` 16px corners. The chrome is intentionally minimal so the app screenshots can do the heavy lifting.
+The color discipline is strict. A pale sky blue, `{colors.primary}`, fills only "Sign in" and "Download for macOS", always with black labels. Google blue `{colors.link}` is kept for text: the top-bar links and the location name. Everything else is near-black ink on white or off-white, plus one warm grey chip tone for "Get App" and the active rail item. Every control is a full pill; cards use large 20 to 40px radii.
 
 **Key Characteristics:**
-- **Dark-canvas marketing system** — `{colors.canvas}` (#010102) is the deepest dark in this collection.
-- **Lavender-blue brand accent** (`{colors.primary}` #5e6ad2) — used scarcely on brand mark, focus, and the primary CTA.
-- Four-step surface ladder (canvas → surface-1 → surface-2 → surface-3 → surface-4) carries hierarchy without shadow.
-- Display tracking pulls aggressively negative (-3.0px at 80px); body holds at -0.05px.
-- Cards use `{rounded.lg}` 12px corners with 1px hairline borders — never pill, rarely 16px.
-- **Product UI screenshots** dominate the page. The marketing chrome is a dark frame for the app.
-- No second chromatic color. No atmospheric gradients. No spotlight cards.
+- Product shell as the public face: a fixed white rail, a borderless top bar and one centred task per page.
+- Google Sans Flex at unusually light weights (320 for the greeting, 350 for page headings).
+- One pale fill color, `{colors.primary}`, with black labels rather than white.
+- Fully rounded pills for every button and rail item; no square or slightly rounded control anywhere.
+- Depth from tone and soft shadow, not lines: white surfaces on `{colors.canvas}` with no borders.
+- A blurred sky-blue glow behind the hero instead of bands, photos or gradients in the chrome.
+- Page rhythm is a single viewport: rail, top bar, centred task, one-line legal footer.
 
 ## Colors
 
-> Source pages: linear.app (home), /intake, /pricing, /contact/sales, /build.
-
 ### Brand & Accent
-- **Lavender-Blue** ({colors.primary}): The signature Linear accent — primary CTA, brand mark, link emphasis.
-- **Lavender Hover** ({colors.primary-hover}): Lighter lavender (#828fff) — hovered state of the primary CTA.
-- **Lavender Focus** ({colors.primary-focus}): Focus-ring tint (#5e69d1) — focused inputs, focused buttons.
-- **Brand Secure** ({colors.brand-secure}): Muted lavender-gray (#7a7fad) — used in "Linear Security" surfaces.
+- **Sky Blue** (`{colors.primary}` — #9dd2ff): fill of the "Sign in" pills in the top bar and rail, and of "Download for macOS".
+- **Label on Sky** (`{colors.on-primary}` — #000000): the black labels on every sky-blue pill.
+- **Google Blue** (`{colors.link}` — #0b57d0): "About Gemini", "Subscriptions" and "For Business" text buttons in the top bar, and the "Germany" location name in the rail.
+- **Glow Blue** (`{colors.glow}` — #c2e2fd): the brightest point of the blurred halo behind the prompt pill on /app and /images.
 
 ### Surface
-- **Canvas** ({colors.canvas}): Default page background — #010102, near-pure black with a faint blue tint.
-- **Surface 1** ({colors.surface-1}): One step above canvas — feature cards, pricing cards, product screenshot panels.
-- **Surface 2** ({colors.surface-2}): Two steps above — featured pricing card, hovered cards.
-- **Surface 3** ({colors.surface-3}): Three steps above — line-tertiary backgrounds, sub-nav.
-- **Surface 4** ({colors.surface-4}): Four steps above — bg-level-3, deepest lifted surface.
-- **Hairline** ({colors.hairline}): 1px borders on cards and dividers.
-- **Hairline Strong** ({colors.hairline-strong}): Stronger 1px borders — input focus rings.
-- **Hairline Tertiary** ({colors.hairline-tertiary}): Tertiary borders for nested surfaces.
-- **Inverse Canvas** ({colors.inverse-canvas}): Pure white — surface of the inverse pill CTA on a small set of section openers.
-- **Inverse Surface 1** ({colors.inverse-surface-1}): One step above inverse canvas.
-- **Inverse Surface 2** ({colors.inverse-surface-2}): Two steps above inverse canvas.
+- **Canvas** (`{colors.canvas}` — #faf9f9): the main area to the right of the rail on every page.
+- **Surface** (`{colors.surface}` — #ffffff): the left rail, the prompt pill and the iOS / Android QR cards.
+- **Chip Grey** (`{colors.surface-chip}` — #f2f0f0): "Get App" pills, the active rail item and the placeholder fill of image cards.
 
 ### Text
-- **Ink** ({colors.ink}): All headlines and emphasized body type — light gray #f7f8f8.
-- **Ink Muted** ({colors.ink-muted}): Secondary type at #d0d6e0 — meta info on hero panels.
-- **Ink Subtle** ({colors.ink-subtle}): Tertiary type at #8a8f98 — deselected pricing tabs, footer columns.
-- **Ink Tertiary** ({colors.ink-tertiary}): Quaternary at #62666d — disabled, footnotes.
+- **Ink** (`{colors.ink}` — #1f1f1f): the greeting, page headings, subtitles and typed prompt text.
+- **Ink Black** (`{colors.ink-black}` — #000000): rail labels, "Get App" labels and download page copy.
+- **Ink Muted** (`{colors.ink-muted}` — #444746): the "Auto" model picker and the legal footer links.
+- **Icon Grey** (`{colors.ink-icon}` — #727676): the "+" upload icon at the left of the prompt pill.
+- **Ink Quiet** (`{colors.ink-quiet}` — #737373): "From your IP address" under the location and the rail toggle icon.
+- **On Image** (`{colors.on-image}` — #ffffff): the titles printed over photo cards, such as "Jump" and "Hollywood".
 
-### Semantic
-- **Success Green** ({colors.semantic-success}): Status pills, success indicators. The only semantic color on marketing.
-- **Overlay** ({colors.semantic-overlay}): Pure black overlay scrim for modals.
+### Brand Gradient
+The glow is a radial blur, not a CSS stripe: it peaks at `{colors.glow}` just below the prompt pill and fades through pale blue-grey (about #f6f9fc) into `{colors.canvas}` toward the edges. It never sits behind the rail.
 
 ## Typography
 
 ### Font Family
-
-- **Linear Display** — Linear's custom display sans; fallback `SF Pro Display, -apple-system, system-ui, Segoe UI, Roboto`. Carries display-xl through subhead.
-- **Linear Text** — Linear's custom text sans (a slightly different cut tuned for body sizes); same fallback stack. Carries body sizes, button labels, captions.
-- **Linear Mono** — Linear's custom mono; fallback `ui-monospace, SF Mono, Menlo`. Used for code snippets in product screenshots and for status / ID tokens.
-
-The marketing surface treats Display and Text as one continuous voice; the family change is silent.
+Everything in the shell is set in **Google Sans Flex**, a variable font used at in-between weights (320, 350, 370, 540) that a static family cannot reproduce. Icons use a separate symbol font.
 
 ### Hierarchy
 
-| Token | Size | Weight | Line Height | Letter Spacing | Use |
+| Token | Size | Weight | Line height | Letter spacing | Use |
 |---|---|---|---|---|---|
-| `{typography.display-xl}` | 80px | 600 | 1.05 | -3.0px | Largest hero headline |
-| `{typography.display-lg}` | 56px | 600 | 1.10 | -1.8px | Section opener headlines |
-| `{typography.display-md}` | 40px | 600 | 1.15 | -1.0px | Sub-section headlines |
-| `{typography.headline}` | 28px | 600 | 1.20 | -0.6px | Pricing tier titles, CTA banner heading |
-| `{typography.card-title}` | 22px | 500 | 1.25 | -0.4px | Feature card title |
-| `{typography.subhead}` | 20px | 400 | 1.40 | -0.2px | Lead body, intro paragraphs |
-| `{typography.body-lg}` | 18px | 400 | 1.50 | -0.1px | Hero subhead, lead paragraphs |
-| `{typography.body}` | 16px | 400 | 1.50 | -0.05px | Default body |
-| `{typography.body-sm}` | 14px | 400 | 1.50 | 0 | Card body, footer columns |
-| `{typography.caption}` | 12px | 400 | 1.40 | 0 | Captions, meta, status |
-| `{typography.button}` | 14px | 500 | 1.20 | 0 | All button labels |
-| `{typography.eyebrow}` | 13px | 500 | 1.30 | 0.4px | Section eyebrow (slight positive tracking) |
-| `{typography.mono}` | 13px | 400 | 1.50 | 0 | Linear Mono for code in product screenshots |
+| `{typography.display}` | 36px | 320 | 44px | 0 | "Hi, I'm Gemini. Where should we start?" |
+| `{typography.heading}` | 28px | 350 | 36px | 0 | "Create images", "Gemini on your Mac" |
+| `{typography.body-lg}` | 17px | 400 | 24px | 0 | Images subtitle, prompt text |
+| `{typography.body}` | 15px | 400 | 20px | 0 | Download page copy, "Download for macOS", "iOS" |
+| `{typography.location}` | 15px | 370 | 20px | 0 | "Germany" location name |
+| `{typography.card-title}` | 15px | 540 | 20px | 0 | Photo card titles |
+| `{typography.button}` | 14px | 500 | 20px | 0 | Sign in, Get App, top links, "Auto" |
+| `{typography.label}` | 13px | 400 | 17px | 0 | Rail items, legal footer, notices |
+| `{typography.label-strong}` | 13px | 540 | 17px | 0 | Active rail item |
 
 ### Principles
-
-- **Aggressive negative tracking on display** (-3.0px at 80px ≈ 4% of size).
-- **Single voice from display to body.** Display-xl at 600 → body at 400 — same family, narrower weights.
-- **Eyebrow uses positive tracking** (+0.4px) — contrast against the negative-tracked display marks the eyebrow as taxonomy.
-- **Mono only in code contexts.** Linear Mono lives inside product screenshots — not on marketing chrome.
+Size steps are small and weight does the rest. The largest line on any page is only 36px, and it is the lightest weight in the system, so the greeting reads as calm rather than loud. Headings stay light at 350; emphasis instead comes from medium 500 to 540 weights at 13 to 15px on controls and card titles. Line heights are tight and fixed in px. No uppercase, no tracking, no italics.
 
 ### Note on Font Substitutes
-
-Linear's custom typeface isn't publicly distributed; the documented fallback `SF Pro Display, -apple-system, system-ui` is the recommended substitute on macOS. For cross-platform implementation, **Inter** at weight 500 / 600 / 700 is the closest free substitute. **Geist Sans** is also viable. For mono, **JetBrains Mono** or **Geist Mono** at weight 400 closely approximates Linear Mono.
+Google Sans Flex is the family to load. Where a variable weight axis is unavailable, Google Sans or Product Sans at 300 / 400 / 500 is the closest match; Inter at 300 and 500 is a neutral fallback but sets wider.
 
 ## Layout
 
 ### Spacing System
-
-- **Base unit**: 4px.
-- **Tokens (front matter)**: `{spacing.xxs}` 4px · `{spacing.xs}` 8px · `{spacing.sm}` 12px · `{spacing.md}` 16px · `{spacing.lg}` 24px · `{spacing.xl}` 32px · `{spacing.xxl}` 48px · `{spacing.section}` 96px.
-- Card interior padding: `{spacing.lg}` 24px on feature/pricing cards; `{spacing.xl}` 32px on testimonial cards; `{spacing.xxl}` 48px on CTA banners.
-- Pill button padding: 8px vertical · 14px horizontal — Linear's compact button spec.
-- Form input padding: 8px vertical · 12px horizontal.
+An 8px base with half steps: `{spacing.xxs}` 4px inside icon buttons, `{spacing.xs}` 8px rail gutters, `{spacing.sm}` 12px pill padding, `{spacing.md}` 16px card padding, `{spacing.lg}` 24px main-area gutter, `{spacing.xl}` 32px and `{spacing.xxl}` 40px between blocks, `{spacing.section}` 60px above the first rail item.
 
 ### Grid & Container
-
-- Max content width sits around 1280px.
-- Card grids are 3-up at desktop, 2-up at tablet, 1-up at mobile.
-- Pricing tier grid is 3-up; comparison strip below shows checkmarks per tier.
-- Product screenshot panels span full content width — they're the protagonist.
+A fixed 288px rail plus a fluid main area. Centred content holds a 660px prompt column on /app and a roughly 880px two-column split on /app/download (380px text, 440px picture). The top bar floats at the right edge of the main area.
 
 ### Whitespace Philosophy
+One task per viewport, centred vertically, with most of the screen left empty for the glow. Nothing competes with the prompt pill.
 
-The dark canvas IS the whitespace. Sections separate by lift onto surface-1 panels, not by gaps in white. Within a panel, generous `{spacing.lg}` 24px gaps between content blocks; `{spacing.section}` 96px between sections.
+### Responsive Strategy
+
+#### Breakpoints
+
+| Name | Width | Behavior |
+|---|---|---|
+| Wide | 1280px+ | Rail open beside the full main area |
+| Desktop | 960px | Main column narrows; centred content keeps its width |
+| Tablet | 768px | Less room beside the 288px rail; two-column rows stack |
+| Phone | 600px | Prompt pill spans the width, carousel scrolls |
+| Small | 480px | Single column with tight gutters |
+
+#### Touch Targets
+Pills are 36 to 48px tall, icon buttons 32 to 36px, rail rows 32px with full-width hit areas.
+
+#### Collapsing Strategy
+The rail toggle at its top right hides the rail and gives the main area the full width; the centred prompt column and the download rows then narrow or stack.
+
+#### Image Behavior
+Photo cards are cropped to rounded portrait tiles; showcase pictures on /app/download keep a fixed 4:3 frame with 40px corners.
 
 ## Elevation & Depth
 
 | Level | Treatment | Use |
 |---|---|---|
-| 0 (flat) | No shadow, no border | Default for body type, hero text, footer |
-| 1 (charcoal lift) | `{colors.surface-1}` background on canvas, 1px `{colors.hairline}` | Default cards, product panels |
-| 2 (surface-2 lift) | `{colors.surface-2}` background, 1px `{colors.hairline-strong}` | Featured pricing card, hovered cards |
-| 3 (surface-3 lift) | `{colors.surface-3}` background | Sub-nav, dropdown menus |
-| 4 (focus ring) | 2px `{colors.primary-focus}` outline at 50% opacity | Focused input, focused button |
-
-Linear's depth is carried by surface ladder + hairline borders. The brand resists drop shadows on dark almost entirely.
+| 0 | Flat, no border | Rail, canvas, pills, rail items |
+| 1 | `0 0 20px rgba(0,0,0,0.04)` | QR cards on /app/download |
+| 2 | `0 2px 8px -2px rgba(0,0,0,0.16)` | Prompt pill |
 
 ### Decorative Depth
-
-- **Product UI screenshots** dominate as decorative depth.
-- **No atmospheric gradients, no spotlight cards.**
-- **Subtle white edge highlight** on the top edge of lifted panels — gives the dark surface a faint "pixel rendered" feel.
+The blue glow behind the prompt is the only decorative layer. Surfaces separate from the canvas by tone (white on #faf9f9), never by hairlines.
 
 ## Shapes
 
@@ -391,158 +362,126 @@ Linear's depth is carried by surface ladder + hairline borders. The brand resist
 
 | Token | Value | Use |
 |---|---|---|
-| `{rounded.xs}` | 4px | Small chips, status badges |
-| `{rounded.sm}` | 6px | Inline tags |
-| `{rounded.md}` | 8px | All buttons, form inputs |
-| `{rounded.lg}` | 12px | Pricing cards, feature cards, testimonial cards |
-| `{rounded.xl}` | 16px | Product screenshot panels |
-| `{rounded.xxl}` | 24px | Oversized CTA banners (rare) |
-| `{rounded.pill}` | 9999px | Pricing tab toggles, status pills |
-| `{rounded.full}` | 9999px | Avatar circles |
+| `{rounded.none}` | 0px | Rail edge, page frame |
+| `{rounded.sm}` | 20px | Small thumbnail tiles |
+| `{rounded.md}` | 28px | QR cards, "see more" tile |
+| `{rounded.lg}` | 32px | Prompt pill |
+| `{rounded.xl}` | 40px | Photo template cards, device showcase panels |
+| `{rounded.full}` | 9999px | Every button and rail item |
 
-### Photography & Illustration Geometry
-
-- Product UI screenshots dominate; they sit in `{rounded.xl}` 16px tiles with `{spacing.lg}` 24px outer padding.
-- Customer logo tiles render at small sizes (~24px logo height) on `{colors.canvas}` with no border.
-- Avatar circles in testimonial cards use `{rounded.full}` at 32–40px sizes.
+### Photography Geometry
+Photos never appear square: template cards are tall 3:4 tiles with 40px corners and a white title over the lower edge, and download showcase pictures sit in 40px-cornered frames.
 
 ## Components
 
 ### Buttons
 
-**`button-primary`** — Lavender CTA. The default primary CTA across all pages.
-- Background `{colors.primary}`, text `{colors.on-primary}`, type `{typography.button}`, padding 8px 14px, rounded `{rounded.md}`.
-- Pressed state lives in `button-primary-pressed` (background shifts to `{colors.primary-focus}`).
-- Hover state lives in `button-primary-hover` (background shifts to `{colors.primary-hover}` lighter lavender).
+**`button-sign-in-top`** — "Sign in" at the far right of the top bar, the last item of the row.
+- `{colors.primary}` fill, `{colors.on-primary}` label in `{typography.button}`, `{rounded.full}`, padding 0 12px, 36px tall, about 69px wide. No border or shadow; it sits right of "Get App" with a 7px gap.
 
-**`button-secondary`** — Charcoal button. Used for secondary CTAs ("Sign in", "Read changelog").
-- Background `{colors.surface-1}`, text `{colors.ink}`, type `{typography.button}`, padding 8px 14px, rounded `{rounded.md}`. 1px `{colors.hairline}` border.
+**`button-sign-in-rail`** — "Sign in" at the bottom of the left rail, above "Get App".
+- Otherwise identical to `button-sign-in-top`: `{colors.primary}` fill, `{colors.on-primary}` label in `{typography.button}`, `{rounded.full}`, padding 0 12px, 36px tall, but stretched to 258px with the label centred.
 
-**`button-tertiary`** — Plain text button.
-- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.button}`, rounded `{rounded.md}`, padding 8px 14px.
+**`button-get-app-top`** — "Get App" in the top bar on /app and /images, left of "Sign in".
+- `{colors.surface-chip}` fill, `{colors.ink-black}` label in `{typography.button}`, `{rounded.full}`, padding 0 12px 0 8px, 36px tall, with a download-tray icon before the label. Flat, no border.
 
-**`button-inverse`** — White-on-dark inverse CTA.
-- Background `{colors.inverse-canvas}`, text `{colors.inverse-ink}`, type `{typography.button}`, rounded `{rounded.md}`, padding 8px 14px.
+**`button-get-app-rail`** — "Get App" as the last control of the rail, below "Sign in".
+- Same as the top version: `{colors.surface-chip}` fill, `{colors.ink-black}` label in `{typography.button}`, `{rounded.full}`, padding 0 12px 0 8px, 36px tall, 258px wide, icon and label centred together.
 
-### Pricing Tabs
+**`button-download`** — "Download for macOS" under the "Gemini on your Mac" heading on /app/download.
+- `{colors.primary}` fill, `{colors.on-primary}` label in `{typography.body}`, `{rounded.full}`, padding 0 16px, 48px tall, about 176px wide. The tallest pill in the system, placed 16px under the paragraph.
 
-**`pricing-tab-default`** + **`pricing-tab-selected`** — Pill-toggle on `/pricing`.
-- Default: `{colors.canvas}` background, `{colors.ink-subtle}` text, rounded `{rounded.pill}`, padding 6px 14px.
-- Selected: `{colors.surface-2}` background, `{colors.ink}` text — selected = surface lift.
+**`button-text-link`** — "About Gemini", "Subscriptions" and "For Business" in the top bar on /images and /app/download.
+- No fill, `{colors.link}` label in `{typography.button}`, `{rounded.full}`, padding 0 12px, 40px tall. Three stand in a row with no dividers, left of the pills.
+
+**`button-model-picker`** — "Auto" with a down chevron inside the right end of the prompt pill.
+- No fill, `{colors.ink-muted}` label in `{typography.button}`, `{rounded.full}`, padding 0 16px, 40px tall. It sits immediately left of the microphone button.
+
+**`button-icon-upload`** — the "+" ("Upload & tools") at the left end of the prompt pill.
+- No fill, `{colors.ink-icon}` glyph, `{rounded.full}`, padding 4px, 32px square, 24px icon. It is set 16px in from the pill's left edge, before the placeholder.
+
+**`button-icon-dictate`** — the microphone ("Dictate") at the right end of the prompt pill.
+- No fill, `{colors.ink-black}` glyph, `{rounded.full}`, padding 4px, 32px square, a little darker than the "+" opposite it, the last item inside the pill.
+
+**`button-rail-toggle`** — the square sidebar icon at the top right of the rail, beside the wordmark.
+- No fill, `{colors.ink-quiet}` glyph, `{rounded.full}`, padding 6px, 36px square with a 20px icon; it collapses the rail.
 
 ### Cards & Containers
 
-**`pricing-card`** — Each tier on `/pricing`.
-- Background `{colors.surface-1}`, text `{colors.ink}`, type `{typography.body}`, rounded `{rounded.lg}`, padding 24px. 1px `{colors.hairline}` border.
+**`card-qr`** — the "iOS" and "Android" cards under "Gemini on your phone" on /app/download.
+- `{colors.surface}` fill, `{colors.ink-black}` caption in `{typography.body}`, `{rounded.md}`, padding 16px, 156 by 188px. A 124px QR code on top, the platform name centred below, level 1 shadow; two stand side by side with a 40px gap.
 
-**`pricing-card-featured`** — Recommended tier — surface lift to surface-2.
-- Background `{colors.surface-2}`, otherwise identical structure.
+**`card-image-template`** — the tall photo tiles under the prompt on /images: "Jump", "Hollywood", "Zen", "Bloom", "Clay".
+- `{colors.surface-chip}` placeholder fill under a full-bleed photo, `{colors.on-image}` title in `{typography.card-title}`, `{rounded.xl}`, padding 18px around the title, 117 by 156px. Six fit in a 774px carousel row with 6px gaps.
 
-**`feature-card`** — Generic feature highlight tile.
-- Background `{colors.surface-1}`, text `{colors.ink}`, type `{typography.body}`, rounded `{rounded.lg}`, padding 24px.
+**`card-thumbnail-tile`** — the four small photos in the last slot of the /images carousel.
+- `{colors.surface-chip}` placeholder fill under the photo, `{rounded.sm}`, 49 by 69px, arranged two by two with 3px gaps, no titles and no shadow.
 
-**`product-screenshot-card`** — The dominant card type — frames a high-fidelity Linear app UI screenshot.
-- Background `{colors.surface-1}`, text `{colors.ink}`, type `{typography.body}`, rounded `{rounded.xl}`, padding 24px.
+**`card-see-more`** — the frame holding the two-by-two thumbnail grid at the end of the carousel.
+- No fill of its own, `{rounded.md}`, padding 8px, 117 by 156px, so it matches the height of the template cards beside it while showing four smaller tiles.
 
-**`testimonial-card`** — Customer quote with avatar + name + role.
-- Background `{colors.surface-1}`, text `{colors.ink}`, type `{typography.body-lg}`, rounded `{rounded.lg}`, padding 32px.
-
-**`customer-logo-tile`** — Small tile in the customer marquee.
-- Background `{colors.canvas}`, text `{colors.ink-subtle}`, type `{typography.caption}`, rounded `{rounded.xs}`, padding 16px.
-
-**`cta-banner`** — Closing CTA panel near page bottom.
-- Background `{colors.surface-1}`, text `{colors.ink}`, type `{typography.headline}`, rounded `{rounded.lg}`, padding 48px.
+**`panel-device-showcase`** — the large pictures right of each row on /app/download: a Mac window and a phone on pale blue.
+- A 440 by 330px picture with `{rounded.xl}` corners and no border or shadow; the text column to its left is 380px wide and vertically centred.
 
 ### Inputs & Forms
 
-**`text-input`** + **`text-input-focused`** — Form fields on `/contact/sales` and signup overlays.
-- Background `{colors.surface-1}`, text `{colors.ink}`, type `{typography.body}`, rounded `{rounded.md}`, padding 8px 12px.
-- Focused state retains the same surface; the focus ring is a 2px `{colors.primary-focus}` outline at 50% opacity.
+**`input-prompt`** — the "Ask Gemini" prompt pill centred under the greeting on /app.
+- `{colors.surface}` fill, `{colors.ink}` text in `{typography.body-lg}`, `{rounded.lg}`, 64px tall, 660px wide, level 2 shadow. Contents left to right: "+" button, placeholder, "Auto" picker, microphone. No border.
 
-### Status & Build Page
-
-**`changelog-row`** — Each row in `/build` (changelog page) listing version, date, and changes.
-- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.body}`, rounded `{rounded.xs}`, padding 24px 0. 1px `{colors.hairline}` bottom rule.
-
-**`status-badge`** — Small status pill.
-- Background `{colors.surface-2}`, text `{colors.ink-muted}`, type `{typography.caption}`, rounded `{rounded.pill}`, padding 2px 8px.
+**`input-prompt-images`** — the same pill on /images with "Type @ for connectors, skills and more".
+- Otherwise identical to `input-prompt`: `{colors.surface}` fill, `{colors.ink}` text in `{typography.body-lg}`, `{rounded.lg}`, 64px tall, but 628px wide, sitting 52px below the subtitle and above the carousel.
 
 ### Navigation
 
-**`top-nav`** — Sticky dark bar with the Linear wordmark left, primary nav links centered, and a `button-secondary` ("Sign in") + `button-primary` ("Get started") pair right.
-- Background `{colors.canvas}`, text `{colors.ink}`, type `{typography.body-sm}`, height 56px.
+**`nav-rail`** — the white left rail present on every page.
+- `{colors.surface}` fill, `{colors.ink}` base text, 288px wide, full height, padding 60px 0 8px. The sparkle wordmark "Gemini" and the toggle share its top row; no border separates it from the canvas.
 
-### Footer
+**`nav-rail-item`** — "New chat", "Images", "Scheduled", "About Gemini", "For Business", "Subscriptions", "Settings".
+- No fill, `{colors.ink-black}` label in `{typography.label}`, `{rounded.full}`, padding 0 8px 0 6px, 32px tall, 272px wide, with a 20px line icon at the left and the label at 40px from the row's edge.
 
-**`footer`** — Dense link grid on `{colors.canvas}` with the Linear wordmark left.
-- Background `{colors.canvas}`, text `{colors.ink-subtle}`, type `{typography.caption}`, padding 64px 32px.
+**`nav-rail-item-active`** — the current page's rail row, such as "Images" on /images.
+- `{colors.surface-chip}` fill, `{colors.ink-black}` label in `{typography.label-strong}`, `{rounded.full}`, padding 0 8px 0 6px, 32px tall. Only weight and the grey pill mark it as current.
+
+**`nav-top-bar`** — the action row at the top right of the main area.
+- No fill, `{colors.link}` text buttons then the pills, 48px tall, 8px from the top. On /app only "Get App" and "Sign in" show; /images and /app/download add the three blue links.
+
+**`nav-location-footer`** — "Germany / From your IP address" above the rail pills.
+- `{colors.link}` name in `{typography.location}` with a dotted underline, padding 0 0 0 6px, a second line in `{colors.ink-quiet}` at 13px, a small circle before and a refresh icon after.
+
+**`rail-sign-in-notice`** — "Sign in to save activity" under the rail's first items.
+- No fill, `{colors.ink-black}` text in `{typography.label}`, padding 8px, 36px tall, with an info-circle icon; "Sign in" is a dotted-underline link inside the line.
+
+### Signature Components
+
+**`hero-greeting`** — "Hi, I'm Gemini. Where should we start?" centred above the prompt on /app.
+- `{colors.ink}` in `{typography.display}`, one line about 619px wide, 40px above the prompt pill, no icon, no subtitle and no button around it.
+
+**`page-header`** — "Create images" with "Sign in to try a template or describe an idea in chat. Create with Nano Banana." on /images.
+- `{colors.ink}` title in `{typography.heading}`, a 28px icon above it, and the subtitle in `{typography.body-lg}` 12px below; also used for "Gemini on your Mac".
+
+**`glow-backdrop`** — the blurred sky-blue halo behind the prompt on /app and /images.
+- `{colors.glow}` at its brightest point just below the pill, fading to `{colors.canvas}` in every direction, wider than tall. It spans the main area only, never the rail.
+
+**`legal-footer`** — the single line at the bottom of the main area on every page.
+- `{colors.ink-muted}` text in `{typography.label}`: "Google Terms and the Privacy Policy apply. Gemini is AI and can make mistakes…", with dotted-underlined links and no background.
 
 ## Do's and Don'ts
 
 ### Do
-
-- Reserve `{colors.canvas}` (#010102) as the system's anchor surface — the faint blue tint is intentional.
-- Use `{colors.primary}` lavender ONLY for: brand mark, primary CTA, focus ring, link emphasis.
-- Use the four-step surface ladder for hierarchy. Avoid skipping levels.
-- Pair display weight 600 with body weight 400 — Linear resists 700+ display weights.
-- Apply negative letter-spacing aggressively on display.
-- Use product UI screenshots as the protagonist of every section.
-- Compose CTAs as `{rounded.md}` 8px corners.
+- Keep the white `nav-rail` and the `{colors.canvas}` main area on every page; the frame is the product.
+- Use `{colors.primary}` only for the main action pill (`button-sign-in-top`, `button-download`) and always pair it with the black `{colors.on-primary}` label.
+- Put secondary pills like `button-get-app-top` in `{colors.surface-chip}`, never in an outline.
+- Set every control in `{rounded.full}` and every content card in `{rounded.md}` or `{rounded.xl}`.
+- Reserve `{colors.link}` for text: `button-text-link` and the location name.
+- Keep display type light, `{typography.display}` at weight 320, and let size stay modest.
+- Lift the `input-prompt` with the level 2 shadow and let the `glow-backdrop` sit behind it.
+- Mark the current rail row with `nav-rail-item-active` grey and the 540 weight only.
 
 ### Don't
-
-- Don't ship a light-mode marketing page.
-- Don't use lavender as a section background or card fill.
-- Don't introduce a second chromatic accent (orange, pink, green for marketing).
-- Don't add atmospheric gradients or spotlight cards.
-- Don't pill-round CTAs.
-- Don't use `#000000` true black as the canvas.
-- Don't combine multiple bright accents in product screenshot mockups.
-
-## Responsive Behavior
-
-### Breakpoints
-
-| Name | Width | Key Changes |
-|---|---|---|
-| Desktop-XL | 1440px | Default desktop layout |
-| Desktop | 1280px | Card grid 3-up maintained |
-| Tablet | 1024px | Card grid 3-up → 2-up |
-| Mobile-Lg | 768px | Pricing comparison becomes accordion; nav hamburger |
-| Mobile | 480px | Single-column; display-xl scales 80px → ~36px |
-
-### Touch Targets
-
-- CTAs hold ≥40px tap height across viewports.
-- Pricing tab pills hold ≥36px tap height; touch viewports grow to ≥44px.
-- Form inputs hold ≥44px tap target on touch.
-
-### Collapsing Strategy
-
-- **Top nav**: links collapse to hamburger below 768px.
-- **Card grids**: 3-up → 2-up at 1024px → 1-up below 768px.
-- **Pricing comparison**: per-tier accordion below 768px.
-- **Display type**: `{typography.display-xl}` 80px scales toward `{typography.display-md}` 40px on mobile.
-
-### Image Behavior
-
-- Product UI screenshots maintain aspect ratio and never crop.
-- Customer logos in the marquee may collapse from 6-up to 3-up below 768px.
-
-## Iteration Guide
-
-1. Focus on ONE component at a time and reference it by its `components:` token name.
-2. When introducing a section, decide first which surface lift it lives on.
-3. Default body to `{typography.body}` at weight 400.
-4. Run `npx @google/design.md lint DESIGN.md` after edits.
-5. Add new variants as separate component entries.
-6. Treat lavender as scarce: brand mark, primary CTA, focus, link emphasis.
-7. Lead every section with a product UI screenshot.
-
-## Known Gaps
-
-- The four-step surface ladder values are extracted directly from Linear's `--color-bg-level-3`, `--color-line-tint`, etc. CSS variables; they are Linear's canonical surface spec.
-- Form-field error and validation styling is not visible on the inspected pages.
-- Light mode is not documented because the marketing site does not ship a light theme.
-- Linear's actual product UI uses a richer color-tag palette (red, orange, yellow, green, blue, purple) for issue priorities and project labels — those colors live in the in-product surfaces shown in mockups.
-- The custom display, text, and mono families are proprietary; an open-source substitute is acceptable.
+- Don't put white text on `{colors.primary}`; the pale blue needs black labels.
+- Don't add borders or hairlines between the rail, cards and canvas; separation is tonal.
+- Don't use square or slightly rounded buttons; nothing in the system is below `{rounded.sm}`.
+- Don't fill `button-text-link` or `button-model-picker`; they stay transparent.
+- Don't use bold heading weights; `{typography.heading}` is 350.
+- Don't spread the glow under the rail or turn it into a hard gradient stripe.
+- Don't add a second accent color for chrome; the multicolor sparkle stays inside the logo.

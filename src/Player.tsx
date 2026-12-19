@@ -563,6 +563,7 @@ export function Player({
   }
   function step(i: number) {
     if (last < 0) return
+    hasCanvasFrame.current = false
     setPaused(true)
     setFrame(Math.min(last, Math.max(0, i)))
   }

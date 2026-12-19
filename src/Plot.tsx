@@ -12,15 +12,15 @@ type PlotProps = {
   onSeek?: (x: number) => void
 }
 
-const paper = '#121315',
-  grid = '#292a30',
-  ink = '#fafafa',
-  muted = '#a4a5af'
+const paper = '#ffffff',
+  grid = '#eceef0',
+  ink = '#1f1f1f',
+  muted = '#5f6368'
 const height = 211,
   top = 13,
   bottom = height - 45
-const font = 'Inter Variable, -apple-system, BlinkMacSystemFont, sans-serif'
-const digits = 'IBM Plex Mono, ui-monospace, monospace'
+const font = "'Google Sans Flex', 'Google Sans', 'Inter Variable', 'PingFang SC', -apple-system, sans-serif"
+const digits = "'IBM Plex Mono', ui-monospace, monospace"
 
 function axis(values: number[], n: number, margin: number) {
   let min = Infinity,
@@ -260,7 +260,7 @@ export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProp
         <div
           style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '5px 15px' }}
         >
-          <strong style={{ marginRight: 'auto', fontSize: 14, fontWeight: 600 }}>{title}</strong>
+          <strong style={{ marginRight: 'auto', fontSize: 15, fontWeight: 540 }}>{title}</strong>
           <div style={{ display: 'flex', gap: '4px 13px', alignItems: 'center', flexWrap: 'wrap' }}>
             {series.map((s, i) => (
               <span
@@ -298,10 +298,10 @@ export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProp
             width: 30,
             height: 30,
             padding: 0,
-            color: muted,
-            background: 'transparent',
-            border: '1px solid ' + grid,
-            borderRadius: 6,
+            color: '#444746',
+            background: '#f2f0f0',
+            border: 'none',
+            borderRadius: 9999,
             cursor: empty ? 'default' : 'pointer',
             opacity: empty ? 0.45 : 1,
           }}
@@ -310,7 +310,7 @@ export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProp
         </button>
       </div>
       {failed && (
-        <div role="alert" style={{ color: '#ff9e99', fontSize: 12 }}>
+        <div role="alert" style={{ color: '#b3261e', fontSize: 12 }}>
           图片导出失败，请重试。
         </div>
       )}
@@ -359,14 +359,14 @@ export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProp
               y1={Y(t.value)}
               x2={right}
               y2={Y(t.value)}
-              stroke={t.value === 0 ? '#454650' : grid}
+              stroke={t.value === 0 ? '#c4c7c5' : grid}
             />
             <text x={left - 8} y={Y(t.value) + 4} textAnchor="end">
               {t.label}
             </text>
           </g>
         ))}
-        <g fontFamily={font} fontSize="12" textAnchor="middle" fill="#c6c7ce">
+        <g fontFamily={font} fontSize="12" textAnchor="middle" fill="#444746">
           <text x={midX} y={height - 6}>
             {xLabel}
           </text>
@@ -385,7 +385,7 @@ export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProp
               x2={X(cursor)}
               y1={top}
               y2={bottom}
-              stroke="#9693ff"
+              stroke="#0b57d0"
               strokeDasharray="4 3"
             />
           )}
@@ -399,7 +399,7 @@ export function Plot({ title, xLabel, yLabel, series, cursor, onSeek }: PlotProp
               />
               <circle cx={px} cy={py} r="4.5" fill={focus.s.color} stroke={paper} strokeWidth="2" />
               <g transform={'translate(' + boxX + ' ' + boxY + ')'}>
-                <rect width={boxWidth} height="66" rx="6" fill="#1b1c21" stroke="#3d3e46" />
+                <rect width={boxWidth} height="66" rx="14" fill="#ffffff" stroke="#e0e2e7" />
                 <text x="10" y="17" fontFamily={font} fontWeight="600" fill={focus.s.color}>
                   {focus.s.name}
                 </text>
