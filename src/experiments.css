@@ -1,7 +1,9 @@
 .xp-wrap {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
+  width: min(1140px, 100%);
+  margin-inline: auto;
   min-width: 0;
 }
 .xp-toolbar {
