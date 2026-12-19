@@ -27,7 +27,7 @@ const row = setup.extend({
   alpha: z.number(),
   note: z.string(),
   excluded: z.string(),
-  method: z.enum(['自动', '手动', '录入', '模拟']),
+  method: z.enum(['自动', '手动', '录入']),
   trace: trace.optional(),
 })
 export const schema = z.object({
@@ -52,23 +52,6 @@ export const defaults: Lab = {
   rows: [],
 }
 export const demoSetup = { m: 0.1, r: 0.01, g: 9.81, ip: 0, rp: 0 }
-export const demoRows: Trial[] = Array.from({ length: 15 }, (_, i) => {
-  const m = 0.06 + 0.02 * Math.floor(i / 3),
-    g = 9.81,
-    r = 0.01
-  const alpha = (m * g * r - 0.00087) / (0.00185 + m * r * r) + [-0.014, 0.022, -0.008][i % 3]
-  return {
-    ...demoSetup,
-    m,
-    alpha,
-    name: '模拟试次 ' + (i + 1),
-    id: 'sim-' + i,
-    date: '',
-    method: '模拟',
-    excluded: '',
-    note: '合成数值',
-  }
-})
 export function partI(p: Part) {
   return p.m > 0 && p.ro > 0 && p.ri <= p.ro ? inertia(p.m, p.ro, p.ri, p.d) : NaN
 }
@@ -117,7 +100,7 @@ function csv(name: string, rows: (string | number | undefined)[][]) {
 }
 export function saveTrials(rows: Trial[]) {
   const { fit } = summarize(rows)
-  csv(rows[0]?.method === '模拟' ? '模拟实验' : '飞轮实验记录', [
+  csv('飞轮实验记录', [
     [
       '日期',
       '视频或试次',

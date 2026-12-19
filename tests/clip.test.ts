@@ -6,14 +6,31 @@ import { readFile } from 'node:fs/promises'
 import { Input, BufferSource, EncodedPacketSink, MP4 } from 'mediabunny'
 import { markerTracker } from '../src/vision'
 import { motion, type Sample } from '../src/physics'
-import { defaults, demoRows, demoSetup, calc, partI, schema, summarize } from '../src/model'
+import { defaults, demoSetup, calc, partI, schema, summarize, type Trial } from '../src/model'
 
 test('calibration, excluded rows, mass counts, trial fit and JSON backup', () => {
-  const { fit, done, pts } = summarize(demoRows)
+  const sampleRows: Trial[] = Array.from({ length: 15 }, (_, i) => {
+    const m = 0.06 + 0.02 * Math.floor(i / 3),
+      g = 9.81,
+      r = 0.01
+    const alpha = (m * g * r - 0.00087) / (0.00185 + m * r * r) + [-0.014, 0.022, -0.008][i % 3]
+    return {
+      ...demoSetup,
+      m,
+      alpha,
+      name: '试次 ' + (i + 1),
+      id: 'trial-' + i,
+      date: '',
+      method: '录入',
+      excluded: '',
+      note: '',
+    }
+  })
+  const { fit, done, pts } = summarize(sampleRows)
   assert.ok(fit && Math.abs(fit.slope - 0.00185) < 1e-6 && Math.abs(fit.intercept - 0.00087) < 1e-5)
   assert.equal(done, 5)
   assert.equal(pts.length, 15)
-  const rows = demoRows.map((r, i) => ({ ...r, excluded: i ? '' : 'release' }))
+  const rows = sampleRows.map((r, i) => ({ ...r, excluded: i ? '' : 'release' }))
   const back = schema.parse(JSON.parse(JSON.stringify({ ...defaults, rows })))
   assert.equal(summarize(back.rows).done, 4)
   assert.equal(summarize(back.rows).pts.length, 14)

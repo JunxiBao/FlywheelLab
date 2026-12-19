@@ -6,14 +6,12 @@ import {
   ClipboardList,
   Download,
   FileSpreadsheet,
-  FlaskConical,
   Plus,
   Printer,
 } from 'lucide-react'
 import { Field, Metric, Modal, Parameters } from './Fields'
 import {
   calc,
-  demoRows,
   fmt,
   partI,
   saveTrace,
@@ -29,27 +27,10 @@ import './experiments.css'
 type Props = {
   lab: Lab
   update: Update
-  sim: boolean
-  setSim: (v: boolean) => void
   go: (tab: number) => void
 }
 const grams = (r: Trial) => Number((1000 * r.m).toFixed(6))
 const valid = (r: Trial) => !r.excluded && !!calc(r, r.alpha)
-
-function Source({ sim, setSim }: Pick<Props, 'sim' | 'setSim'>) {
-  return (
-    <div className="xp-source" role="group" aria-label="数据来源">
-      <button aria-pressed={!sim} onClick={() => setSim(false)}>
-        <ClipboardList />
-        我的实验
-      </button>
-      <button aria-pressed={sim} onClick={() => setSim(true)}>
-        <FlaskConical />
-        模拟示例
-      </button>
-    </div>
-  )
-}
 
 function AddTrial({ lab, update, close }: { lab: Lab; update: Update; close: () => void }) {
   const [setup, setSetup] = useState(lab.setup)
@@ -190,9 +171,8 @@ function TrialInfo({ row, save, close }: { row: Trial; save: (t: Trial) => void;
   )
 }
 
-export function Records(props: Props) {
-  const { sim, lab, update, go } = props
-  const rows = sim ? demoRows : lab.rows
+export function Records({ lab, update, go }: Props) {
+  const rows = lab.rows
   const { pts, done, fit } = summarize(rows)
   const [group, setGroup] = useState<number | null>(null)
   const [active, setActive] = useState<Trial | 'new' | null>(null)
@@ -204,37 +184,32 @@ export function Records(props: Props) {
   const close = () => setActive(null)
   return (
     <div className="xp-wrap">
-      <div className="bar xp-toolbar">
-        <Source
-          sim={sim}
-          setSim={(v) => {
-            setGroup(null)
-            close()
-            props.setSim(v)
-          }}
-        />
-        <div className="actions">
-          {fit && (
-            <button onClick={() => go(3)}>
-              <ChartNoAxesCombined />
-              数据分析
-              <ChevronRight />
+      {rows.length > 0 && (
+        <div className="bar xp-toolbar">
+          <span className="xp-stats">
+            共 <b>{rows.length}</b> 条 · <b>{pts.length}</b> 有效 · <b>{done}</b> / 5 档
+          </span>
+          <div className="actions">
+            {fit && (
+              <button onClick={() => go(3)}>
+                <ChartNoAxesCombined />
+                数据分析
+                <ChevronRight />
+              </button>
+            )}
+            <button onClick={() => saveTrials(rows)}>
+              <FileSpreadsheet />
+              导出 CSV
             </button>
-          )}
-          <button disabled={!rows.length} onClick={() => saveTrials(rows)}>
-            <FileSpreadsheet />
-            CSV
-          </button>
-          {!sim && (
             <button className="primary" onClick={() => setActive('new')}>
               <Plus />
               手动录入
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
       <div className="panel xp-records">
-        {masses.length > 0 && (
+        {masses.length > 1 && (
           <div className="bar xp-head">
             <div className="actions xp-filters">
               <button
@@ -255,9 +230,6 @@ export function Records(props: Props) {
                 </button>
               ))}
             </div>
-            <span className="xp-stats">
-              <b>{pts.length}</b> 有效 · <b>{done}</b> / 5 档
-            </span>
           </div>
         )}
         {rows.length ? (
@@ -273,7 +245,7 @@ export function Records(props: Props) {
                   <th>T (N)</th>
                   <th>τ (N·m)</th>
                   <th>状态</th>
-                  {!sim && <th>操作</th>}
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -298,26 +270,24 @@ export function Records(props: Props) {
                           {r.excluded ? '已排除' : !f ? '参数无效' : '有效'}
                         </span>
                       </td>
-                      {!sim && (
-                        <td>
-                          <div className="actions xp-end">
-                            {r.trace && (
-                              <button
-                                className="icon ghost"
-                                title="下载逐帧 CSV"
-                                aria-label={r.name + ' 逐帧 CSV'}
-                                onClick={() => saveTrace(r.name, r.trace!)}
-                              >
-                                <Download />
-                              </button>
-                            )}
-                            <button onClick={() => setActive(r)}>
-                              {r.excluded ? '复核' : '详情'}
-                              <ChevronRight />
+                      <td>
+                        <div className="actions xp-end">
+                          {r.trace && (
+                            <button
+                              className="icon ghost"
+                              title="下载逐帧 CSV"
+                              aria-label={r.name + ' 逐帧 CSV'}
+                              onClick={() => saveTrace(r.name, r.trace!)}
+                            >
+                              <Download />
                             </button>
-                          </div>
-                        </td>
-                      )}
+                          )}
+                          <button onClick={() => setActive(r)}>
+                            {r.excluded ? '复核' : '详情'}
+                            <ChevronRight />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   )
                 })}
@@ -328,15 +298,21 @@ export function Records(props: Props) {
           <div className="xp-empty">
             <ClipboardList />
             <h2>还没有实验记录</h2>
-            <p className="hint">从视频保存一次测量，或录入已知角加速度。</p>
-            <button onClick={() => go(0)}>
-              分析视频
-              <ArrowUpRight />
-            </button>
+            <p className="hint">从视频保存一次测量，或手动录入已知角加速度。</p>
+            <div className="actions">
+              <button className="primary" onClick={() => go(0)}>
+                分析视频
+                <ArrowUpRight />
+              </button>
+              <button onClick={() => setActive('new')}>
+                <Plus />
+                手动录入
+              </button>
+            </div>
           </div>
         )}
       </div>
-      {!sim && active === 'new' && (
+      {active === 'new' && (
         <AddTrial
           lab={lab}
           update={(patch) => {
@@ -346,7 +322,7 @@ export function Records(props: Props) {
           close={close}
         />
       )}
-      {!sim && active && active !== 'new' && (
+      {active && active !== 'new' && (
         <TrialInfo
           row={active}
           close={close}
@@ -360,33 +336,35 @@ export function Records(props: Props) {
   )
 }
 
-export function Analysis({ sim, setSim, lab, go }: Props) {
-  const rows = sim ? demoRows : lab.rows
+export function Analysis({ lab, go }: Props) {
+  const rows = lab.rows
   const { pts, fit, done } = summarize(rows)
-  const theory = sim ? 0.00185 : lab.parts.reduce((s, p) => s + partI(p), 0)
+  const theory = lab.parts.reduce((s, p) => s + partI(p), 0)
   const comparable = theory > 0 && Number.isFinite(theory)
   const bounds = [0, pts.reduce((s, p) => Math.max(s, p.x), 0)]
-  const label = sim ? '模拟 · ' : ''
   const staged = done < 5
   const warn = fit && (fit.slope <= 0 || fit.intercept < 0)
   return (
     <div className="xp-wrap xp-report">
-      <div className="bar xp-toolbar">
-        <Source sim={sim} setSim={setSim} />
-        <div className="actions">
-          <button onClick={() => saveTrials(rows)} disabled={!rows.length}>
-            <FileSpreadsheet />
-            CSV
-          </button>
-          <button className="primary" disabled={!fit} onClick={() => window.print()}>
-            <Printer />
-            打印摘要
-          </button>
+      {fit && (
+        <div className="bar xp-toolbar">
+          <span className="xp-stats">
+            已拟合 <b>{pts.length}</b> 条有效试次
+          </span>
+          <div className="actions">
+            <button onClick={() => saveTrials(rows)}>
+              <FileSpreadsheet />
+              导出 CSV
+            </button>
+            <button className="primary" onClick={() => window.print()}>
+              <Printer />
+              打印摘要
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       <div className="xp-print-only">
-        Flywheel Lab · {sim ? '模拟数据' : '整机转动惯量实验'} ·{' '}
-        {new Date().toLocaleDateString('zh-CN')}
+        Flywheel Lab · 整机转动惯量实验 · {new Date().toLocaleDateString('zh-CN')}
       </div>
       {!fit ? (
         <div className="panel xp-empty">
@@ -396,9 +374,12 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
             估计斜率、截距与标准误至少需要 3 次有效实验，覆盖 2 种质量，且角加速度有差异。
           </p>
           <div className="actions">
-            <button onClick={() => setSim(true)}>查看模拟结果</button>
-            <button className="primary" onClick={() => go(2)}>
-              补充记录
+            <button className="primary" onClick={() => go(0)}>
+              分析视频
+              <ArrowUpRight />
+            </button>
+            <button onClick={() => go(2)}>
+              查看记录
               <ChevronRight />
             </button>
           </div>
@@ -425,7 +406,7 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
           <div className="xp-plots">
             <div className="panel xp-plot">
               <Plot
-                title={label + '力矩与角加速度'}
+                title="力矩与角加速度"
                 xLabel="|α| (rad/s²)"
                 yLabel="τ (N·m)"
                 series={[
@@ -441,7 +422,7 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
             </div>
             <div className="panel xp-plot">
               <Plot
-                title={label + '力矩残差'}
+                title="力矩残差"
                 xLabel="|α| (rad/s²)"
                 yLabel="Δτ (N·m)"
                 series={[
@@ -475,12 +456,10 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
             <div>
               <div className="bar">
                 <h2>整机理论值对照</h2>
-                {!sim && (
-                  <button className="ghost" onClick={() => go(1)}>
-                    理论模型
-                    <ArrowUpRight />
-                  </button>
-                )}
+                <button className="ghost" onClick={() => go(1)}>
+                  理论模型
+                  <ArrowUpRight />
+                </button>
               </div>
               {comparable ? (
                 <>
@@ -505,8 +484,7 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
                     ))}
                   </div>
                   <div className="hint">
-                    绝对差 {fmt(Math.abs(fit.slope - theory), 8)} kg·m² ·{' '}
-                    {sim ? '理论值为模拟设定' : '理论值取当前模型合计'}
+                    绝对差 {fmt(Math.abs(fit.slope - theory), 8)} kg·m² · 理论值取当前模型合计
                   </div>
                 </>
               ) : (

@@ -21,8 +21,7 @@ import { Records, Analysis } from './Experiments'
 import { Modal } from './Fields'
 const key = 'flywheel-lab-v1'
 function App() {
-  const [tab, go] = useState(0),
-    [sim, setSim] = useState(false)
+  const [tab, go] = useState(0)
   const [lab, setLab] = useState<Lab>(defaults)
   const [loaded, setLoaded] = useState(false)
   const [storage, status] = useState('读取中')
@@ -54,7 +53,7 @@ function App() {
     dirty.current++
     setLab((prev) => ({ ...prev, ...patch }))
   }
-  const props = { lab, update, sim, setSim, go }
+  const props = { lab, update, go }
   function close() {
     show(false)
     setPending(null)
@@ -65,11 +64,7 @@ function App() {
     setPending(null)
     try {
       const data = schema.parse(JSON.parse(await f.text()))
-      if (
-        new Set(data.rows.map((r) => r.id)).size !== data.rows.length ||
-        data.rows.some((r) => r.method === '模拟')
-      )
-        throw Error()
+      if (new Set(data.rows.map((r) => r.id)).size !== data.rows.length) throw Error()
       setPending(data)
     } catch {
       setIssue('无法读取备份，请选择 Flywheel Lab 导出的 JSON。')
@@ -109,10 +104,7 @@ function App() {
               lab={lab}
               update={update}
               active={tab === 0}
-              records={(sim) => {
-                setSim(sim)
-                go(2)
-              }}
+              records={() => go(2)}
             />
             {tab === 1 && <Theory {...props} />}
             {tab === 2 && <Records {...props} />}
@@ -166,7 +158,6 @@ function App() {
                 className="block"
                 onClick={() => {
                   update(pending)
-                  setSim(false)
                   go(2)
                   close()
                 }}

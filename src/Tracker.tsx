@@ -7,7 +7,6 @@ import {
   FileDown,
   FileVideo,
   Upload,
-  ChevronRight,
   Check,
   Undo2,
   RotateCcw,
@@ -49,7 +48,7 @@ function isVividAt(frame: ImageData, cx: number, cy: number) {
 }
 const demoCenter = { x: 640, y: 320 },
   demoMarker = { x: 817, y: 191 }
-type Props = { lab: Lab; update: Update; active: boolean; records: (sim: boolean) => void }
+type Props = { lab: Lab; update: Update; active: boolean; records: () => void }
 type Clip = { demo: boolean; file: File | null; id: number }
 function useChartSlots() {
   const calcSlots = () => {
@@ -345,7 +344,7 @@ function Session({
     }
     update({ rows: prior ? lab.rows.map((r) => (r.id === prior.id ? row : r)) : [...lab.rows, row] })
     setSaving(false)
-    records(false)
+    records()
   }
   const prompt =
     action === 'center'
@@ -591,12 +590,7 @@ function Session({
                   >
                     <FileDown />
                   </button>
-                  {demo ? (
-                    <button onClick={() => records(true)}>
-                      示例记录
-                      <ChevronRight />
-                    </button>
-                  ) : (
+                  {!demo && (
                     <button
                       onClick={() => {
                         setNote(prior?.note ?? '')

@@ -37,41 +37,12 @@
 .xp-wrap button {
   white-space: nowrap;
 }
-.xp-source {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  background: var(--surface-chip);
-  padding: 4px;
-  border-radius: 9999px;
-}
-.xp-source button {
-  height: 30px;
-  min-height: 0;
-  padding: 0 12px;
-  font-size: 13px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  border-radius: 9999px;
-}
-.xp-source button:hover {
-  color: var(--ink-black);
-}
-.xp-source [aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--ink-black);
-  font-weight: 540;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-}
-.xp-progress,
 .xp-head,
 .xp-plot,
 .xp-summary > div {
   padding: 20px 22px;
 }
 .xp-stats,
-.xp-context,
 .xp-head h2 .mono {
   font-size: 13px;
   color: var(--muted);
@@ -82,60 +53,6 @@
   color: var(--link);
   font-size: 15px;
   font-weight: 540;
-}
-.xp-groups {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin: 16px 0;
-}
-.xp-groups button,
-.xp-empty-group {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  text-align: left;
-  min-width: 0;
-  min-height: 0;
-  height: auto;
-  background: var(--bg);
-  border: 1.5px solid transparent;
-  border-radius: 20px;
-  padding: 12px 14px;
-  gap: 9px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  font-size: 13px;
-}
-.xp-groups button:hover {
-  background: var(--surface-chip);
-}
-.xp-groups button[aria-pressed='true'] {
-  border-color: var(--link);
-  background: rgba(157, 210, 255, 0.28);
-}
-.xp-empty-group,
-.xp-groups small {
-  color: var(--muted);
-}
-.xp-groups span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  justify-content: space-between;
-}
-.xp-groups small {
-  font-size: 11px;
-  white-space: nowrap;
-}
-.xp-ticks i {
-  flex: 1;
-  background: #e1e3e6;
-  height: 5px;
-  border-radius: 9999px;
-}
-.xp-ticks i.xp-ok {
-  background: var(--mint);
 }
 .xp-end {
   justify-content: flex-end;
@@ -333,22 +250,11 @@
     border: 0;
     border-top: 1px solid var(--line);
   }
-  .xp-groups {
-    gap: 8px;
-    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-  }
 }
 @media screen and (max-width: 620px) {
-  .xp-progress,
   .xp-head,
   .xp-summary > div {
     padding: 16px;
-  }
-  .xp-source button {
-    padding: 0 9px;
-  }
-  .xp-groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .xp-wrap .page-title > .actions {
     width: 100%;
