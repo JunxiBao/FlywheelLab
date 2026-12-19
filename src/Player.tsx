@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useMemo,
   useId,
+  startTransition,
   type MouseEvent,
   type PointerEvent,
 } from 'react'
@@ -30,11 +31,11 @@ function frameAt(stamps: number[], time: number) {
   let lo = 0,
     hi = stamps.length - 1
   while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2)
-    if (stamps[mid] <= time + 0.000002) lo = mid
-    else hi = mid - 1
+    const mid = (lo + hi) >> 1
+    if (stamps[mid] < time) lo = mid + 1
+    else hi = mid
   }
-  return lo
+  return lo > 0 && Math.abs(stamps[lo - 1] - time) < Math.abs(stamps[lo] - time) ? lo - 1 : lo
 }
 
 export type HandleKind = 'center' | 'rim' | 'marker'
@@ -109,7 +110,17 @@ export function Player({
   const [ready, setReady] = useState(false)
   const [presented, setPresented] = useState<number | null>(null)
   const shown = useRef<number | null>(null)
-  const activeFrame = paused && presented !== frame ? null : presented
+  // Refs for zero-React-overhead imperative SVG updates during video playback.
+  const maskCircleRef = useRef<SVGCircleElement>(null)
+  const shiftGroupRef = useRef<SVGGElement>(null)
+  const lineRef = useRef<SVGLineElement>(null)
+  const markerGroupRef = useRef<SVGGElement>(null)
+  const outerHaloRef = useRef<SVGCircleElement>(null)
+  const outerRingRef = useRef<SVGCircleElement>(null)
+  const reticleRef = useRef<SVGGElement>(null)
+  const reticleTicksRef = useRef<SVGPathElement>(null)
+  const reticleDotRef = useRef<SVGCircleElement>(null)
+  const activeFrame = paused ? (presented !== frame ? null : presented) : (shown.current ?? presented)
   const targeting = review || !!prompt
   const hideCenter = useId()
   const positions = useMemo(() => new Map(samples.map((s) => [Math.round(s.t * 1e6), s])), [samples])
@@ -274,13 +285,77 @@ export function Player({
       settle()
       return cleanup
     }
-    function sync(time: number) {
+    let lastUiSync = 0
+    function applyOverlay(n: number) {
+      const sample = positions.get(Math.round(stamps[n] * 1e6))
+      const sdx = sample?.dx ?? 0
+      const sdy = sample?.dy ?? 0
+      const st = sample?.status ?? (sample ? (sample.quality ? 'observed' : 'missing') : null)
+      const pt = sample
+        ? st === 'missing'
+          ? null
+          : sample.rawX != null && sample.rawY != null
+            ? { x: sample.rawX, y: sample.rawY }
+            : { x: sample.x + sdx, y: sample.y + sdy }
+        : n === start
+          ? marker
+          : null
+      const col = st === 'uncertain' ? '#ffc557' : st === 'corrected' ? '#7fd2ff' : '#74ffce'
+      if (shiftGroupRef.current) {
+        shiftGroupRef.current.setAttribute('transform', 'translate(' + sdx + ' ' + sdy + ')')
+      }
+      if (!pt) {
+        if (markerGroupRef.current) markerGroupRef.current.style.display = 'none'
+        if (lineRef.current) lineRef.current.style.display = 'none'
+        if (maskCircleRef.current) maskCircleRef.current.setAttribute('r', '0')
+        return true
+      }
+      // If the marker SVG nodes are not mounted yet (e.g. playback started on a missing frame),
+      // let React mount them once, then subsequent frames update imperatively.
+      if (!outerRingRef.current || !markerGroupRef.current) return false
+      const sx = String(pt.x)
+      const sy = String(pt.y)
+      markerGroupRef.current.style.display = ''
+      markerGroupRef.current.setAttribute('stroke-dasharray', st === 'uncertain' ? '5 4' : '')
+      outerHaloRef.current?.setAttribute('cx', sx)
+      outerHaloRef.current?.setAttribute('cy', sy)
+      outerRingRef.current.setAttribute('cx', sx)
+      outerRingRef.current.setAttribute('cy', sy)
+      outerRingRef.current.setAttribute('stroke', col)
+      if (reticleRef.current) {
+        reticleRef.current.setAttribute('transform', 'translate(' + sx + ' ' + sy + ') scale(' + u + ')')
+      }
+      reticleTicksRef.current?.setAttribute('stroke', col)
+      reticleDotRef.current?.setAttribute('fill', col)
+      if (maskCircleRef.current) {
+        maskCircleRef.current.setAttribute('cx', sx)
+        maskCircleRef.current.setAttribute('cy', sy)
+        maskCircleRef.current.setAttribute('r', String(19 * u))
+      }
+      if (lineRef.current && center) {
+        lineRef.current.style.display = ''
+        lineRef.current.setAttribute('x1', String(center.x + sdx))
+        lineRef.current.setAttribute('y1', String(center.y + sdy))
+        lineRef.current.setAttribute('x2', sx)
+        lineRef.current.setAttribute('y2', sy)
+        lineRef.current.setAttribute('stroke', col)
+      }
+      return true
+    }
+    function sync(time: number, nowMs: number) {
       if (stopped || v.seeking || v.ended) return
       const n = frameAt(stamps, time)
       if (n === shown.current) return
-      // Commit this lightweight overlay before scheduling the rest of the workspace.
-      flushSync(() => show(n))
-      setFrame(n)
+      shown.current = n
+      if (!applyOverlay(n)) {
+        flushSync(() => setPresented(n))
+      }
+      // Throttle workspace/chart React updates (~12 Hz) via low-priority transition so heavy
+      // Plot/Metrics re-renders never stall the video frame overlay behind the GPU video layer.
+      if (nowMs - lastUiSync >= 80) {
+        lastUiSync = nowMs
+        startTransition(() => setFrame(n))
+      }
     }
     if (v.paused) {
       if (v.ended || frame >= last) {
@@ -295,22 +370,25 @@ export function Player({
       })
     }
     if (hasCallback) {
-      const follow: VideoFrameRequestCallback = (_, metadata) => {
+      const follow: VideoFrameRequestCallback = (now, metadata) => {
         if (stopped) return
-        sync(metadata.mediaTime)
+        // Compensate if the callback fired after the video frame's presentationTime (common in Safari/busy frames).
+        const lateSec = Math.max(0, (now - metadata.presentationTime) / 1000) * rate
+        const effective = metadata.mediaTime + Math.min(frameSpan * 1.5, lateSec)
+        sync(effective, now)
         if (!stopped) videoId = v.requestVideoFrameCallback(follow)
       }
       videoId = v.requestVideoFrameCallback(follow)
     } else {
-      function tick() {
+      function tick(now: number) {
         if (stopped) return
-        sync(v.currentTime)
+        sync(v.currentTime, now)
         if (!stopped) animationId = requestAnimationFrame(tick)
       }
       animationId = requestAnimationFrame(tick)
     }
     return cleanup
-  }, [ready, stamps, paused, paused ? frame : -1, rate])
+  }, [ready, stamps, paused, paused ? frame : -1, rate, positions, center, marker, start, u])
   // Arrow keys nudge the last-touched handle by 1 video pixel (Shift = 5) for pixel-exact centring.
   useEffect(() => {
     if (!dragEnabled || !onDrag) return
@@ -342,8 +420,14 @@ export function Player({
   }, [dragEnabled, onDrag, selected, marker, center, wheel, w, h])
   function toggle() {
     if (!paused) {
-      video.current?.pause()
-      if (shown.current !== null) setFrame(shown.current)
+      const v = video.current
+      v?.pause()
+      const idx = shown.current ?? (v && stamps.length ? frameAt(stamps, v.currentTime) : null)
+      if (idx !== null) {
+        shown.current = idx
+        setPresented(idx)
+        setFrame(idx)
+      }
     }
     setPaused(!paused)
   }
@@ -474,6 +558,8 @@ export function Player({
               onLoadedData={(e) => loaded(e.currentTarget)}
               onCanPlay={(e) => loaded(e.currentTarget)}
               onEnded={() => {
+                shown.current = last
+                setPresented(last)
                 setFrame(last)
                 setPaused(true)
               }}
@@ -496,14 +582,14 @@ export function Player({
                 <defs>
                   <mask id={hideCenter} maskUnits="userSpaceOnUse" x={0} y={0} width={w} height={h}>
                     <rect fill="white" x={0} y={0} width={w} height={h} />
-                    <circle fill="black" cx={point.x} cy={point.y} r={19 * u} />
+                    <circle ref={maskCircleRef} fill="black" cx={point.x} cy={point.y} r={19 * u} />
                   </mask>
                 </defs>
               )}
               {activeFrame !== null && (overlay || targeting) && (
                 <g fill="none">
                   <g mask={point ? 'url(#' + hideCenter + ')' : undefined}>
-                    <g transform={'translate(' + dx + ' ' + dy + ')'}>
+                    <g ref={shiftGroupRef} transform={'translate(' + dx + ' ' + dy + ')'}>
                       {wheel && (
                         <g fill="none" stroke="#11131d">
                           <circle
@@ -560,6 +646,7 @@ export function Player({
                     </g>
                     {point && center && (
                       <line
+                        ref={lineRef}
                         x1={center.x + dx}
                         y1={center.y + dy}
                         x2={point.x}
@@ -570,8 +657,9 @@ export function Player({
                     )}
                   </g>
                   {point && (
-                    <g strokeDasharray={status === 'uncertain' ? '5 4' : undefined}>
+                    <g ref={markerGroupRef} strokeDasharray={status === 'uncertain' ? '5 4' : undefined}>
                       <circle
+                        ref={outerHaloRef}
                         cx={point.x}
                         cy={point.y}
                         r={23 * u}
@@ -580,6 +668,7 @@ export function Player({
                         vectorEffect="non-scaling-stroke"
                       />
                       <circle
+                        ref={outerRingRef}
                         cx={point.x}
                         cy={point.y}
                         r={23 * u}
@@ -588,6 +677,7 @@ export function Player({
                         vectorEffect="non-scaling-stroke"
                       />
                       <g
+                        ref={reticleRef}
                         transform={'translate(' + point.x + ' ' + point.y + ') scale(' + u + ')'}
                         strokeDasharray="none"
                       >
@@ -597,12 +687,13 @@ export function Player({
                           strokeWidth="3.2"
                         />
                         <path
+                          ref={reticleTicksRef}
                           d="M-21 0h6 M15 0h6 M0 -21v6 M0 15v6"
                           stroke={color}
                           strokeWidth="1.5"
                         />
                         <circle r="3.4" fill="#0a1116" stroke="none" />
-                        <circle r="2.1" fill={color} stroke="none" />
+                        <circle ref={reticleDotRef} r="2.1" fill={color} stroke="none" />
                       </g>
                     </g>
                   )}
