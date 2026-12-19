@@ -1,31 +1,16 @@
-.motion-totals,
-.track-choice {
+.motion-totals {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.motion-totals {
   flex-wrap: wrap;
   gap: 12px 26px;
+  color: var(--muted);
+  font-size: 13px;
   margin: 0 0 18px;
 }
 .motion-totals b {
   font-family: var(--mono);
   color: var(--mint);
   font-weight: 400;
-}
-.track-choice {
-  flex: 1;
-  justify-content: space-between;
-}
-.track-choice select {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px 12px;
-  background: #191a1e;
-  color: #ececf4;
 }
 * {
   box-sizing: border-box;

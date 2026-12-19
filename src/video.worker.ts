@@ -9,7 +9,6 @@ import {
   type InputVideoTrack,
 } from 'mediabunny'
 import { markerTracker, VisionError } from './vision'
-import { hybridTracker } from './hybrid'
 import type { Point, Sample, VideoJob } from './video'
 
 const unsupported = '无法解码此视频。请使用新版 Chrome、Safari 或 Edge 打开，并将视频转为 H.264 编码的 MP4。'
@@ -29,7 +28,7 @@ async function frameTimes(track: InputVideoTrack) {
 
 type TrackJob = Extract<VideoJob, { type: 'track' }>
 
-async function analyze(track: InputVideoTrack, { center, marker, start, end, radius: rim }: TrackJob) {
+async function analyze(track: InputVideoTrack, { center, marker, start, end }: TrackJob) {
   if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start)
     throw new VisionError('请选择有效的起止时间。')
   if (typeof OffscreenCanvas === 'undefined' || !(await track.canDecode()))
@@ -47,12 +46,12 @@ async function analyze(track: InputVideoTrack, { center, marker, start, end, rad
   // Bound both the full-frame draw canvas and the wheel crop readback region.
   // We always draw the full frame via 5-argument drawImage (never 9-argument VideoFrame crop,
   // which triggers blank/shifted frames in Safari/WebKit OffscreenCanvas) and crop via getImageData.
-  const half = Math.ceil((rim || radius) * 1.32)
+  const half = Math.ceil(radius * 1.32)
   const left = Math.max(0, Math.floor(center.x - half))
   const top = Math.max(0, Math.floor(center.y - half))
   const cw = Math.min(w, Math.ceil(center.x + half)) - left
   const ch = Math.min(h, Math.ceil(center.y + half)) - top
-  const scale = Math.min(1, 1600 / Math.max(w, h), (rim ? 960 : 900) / Math.max(cw, ch))
+  const scale = Math.min(1, 1600 / Math.max(w, h), 900 / Math.max(cw, ch))
   const fullW = Math.max(1, Math.round(w * scale))
   const fullH = Math.max(1, Math.round(h * scale))
   const sx = Math.max(0, Math.min(fullW - 1, Math.floor((left * fullW) / w)))
@@ -61,13 +60,7 @@ async function analyze(track: InputVideoTrack, { center, marker, start, end, rad
   const height = Math.max(1, Math.min(fullH - sy, Math.ceil(((top + ch) * fullH) / h) - sy))
 
   const project = (p: Point) => ({ x: (p.x * fullW) / w - sx, y: (p.y * fullH) / h - sy })
-  const rimScaled = rim ? rim * 0.5 * (fullW / w + fullH / h) : 0
-  const detect: (
-    pixels: Uint8ClampedArray,
-    t: number,
-  ) => (Point & { quality: number; dx?: number; dy?: number }) | null = rim
-    ? hybridTracker(width, height, project(center), rimScaled, project(marker))
-    : markerTracker(width, height, project(center), project(marker))
+  const detect = markerTracker(width, height, project(center), project(marker))
 
   const fullCanvas = new OffscreenCanvas(fullW, fullH)
   const fullCtx = fullCanvas.getContext('2d', { willReadFrequently: true })
@@ -155,15 +148,13 @@ async function analyze(track: InputVideoTrack, { center, marker, start, end, rad
         const px = ((point.x + sx) * w) / fullW
         const py = ((point.y + sy) * h) / fullH
         const measured = Math.atan2(py - center.y, px - center.x)
-        if (angleOffset === null) angleOffset = rim ? 0 : clickAngle - measured
+        if (angleOffset === null) angleOffset = clickAngle - measured
         const theta = measured + angleOffset
         samples.push({
           t,
           x: center.x + radius * Math.cos(theta),
           y: center.y + radius * Math.sin(theta),
           quality: point.quality,
-          dx: ((point.dx ?? 0) * w) / fullW,
-          dy: ((point.dy ?? 0) * h) / fullH,
         })
       } else {
         samples.push({ t, x: 0, y: 0, quality: 0 })

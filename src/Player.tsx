@@ -141,7 +141,7 @@ export function Player({
               ? '已定位'
               : wheelLabel()
   function wheelLabel() {
-    return rim && rim.quality > 0 && rim.r > 0 ? '轮缘锁定' : '原始画面'
+    return rim && rim.quality > 0 && rim.r > 0 ? '轮缘锁定' : center && marker ? '已标定' : '原始画面'
   }
   const radius = center && marker ? Math.hypot(center.x - marker.x, center.y - marker.y) : 0
   const wheel = rim && rim.r > 0 && rim.quality > 0 ? rim : null
@@ -647,7 +647,9 @@ export function Player({
                   ? '松开完成轴心微调'
                   : dragging === 'rim'
                     ? '松开完成轮缘微调'
-                    : '可拖拽轴心、轮缘或圆圈微调，选中后方向键 1 px 微调（Shift 5 px）')}
+                    : wheel
+                      ? '可拖拽轴心、轮缘或圆圈微调，选中后方向键 1 px 微调（Shift 5 px）'
+                      : '可拖拽轴心或圆圈微调，选中后方向键 1 px 微调（Shift 5 px）')}
           </div>
         )}
       </div>

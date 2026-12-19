@@ -3,7 +3,6 @@ import {
   Aperture,
   Scan,
   CircleDot,
-  CircleDashed,
   Crosshair,
   MousePointer2,
   FileDown,
@@ -22,7 +21,7 @@ import { Player, type HandleKind } from './Player'
 import { Plot } from './Plot'
 import { Field, Parameters, Metric, Modal } from './Fields'
 import { calc, demoSetup, fmt, saveTrace, type Lab, type Trace, type Update } from './model'
-import { getFrames, track, type Sample, type Point, type Rim } from './video'
+import { getFrames, track, type Sample, type Point } from './video'
 import { detectRim } from './rim'
 import { suggestFeature } from './feature'
 import { motion } from './physics'
@@ -139,44 +138,25 @@ function Session({
     [end, setEnd] = useState(0)
   const [center, setCenter] = useState<Point | null>(demo ? demoCenter : null)
   const [marker, setMarker] = useState<Point | null>(demo ? demoMarker : null)
-  const [customMarker, setCustomMarker] = useState(demo)
-  const [action, setAction] = useState<'center' | 'rim' | 'marker' | 'manual' | ''>(demo ? '' : 'center')
-  const [rim, setRim] = useState<Rim | null>(demo ? { ...demoCenter, r: 273, quality: 1 } : null)
-  const [single, setSingle] = useState(demo)
-  const seenFrame = useRef<{ frame: ImageData; scale: number } | null>(null)
-  function onDetect(frame: ImageData, scale: number, reset = false) {
+  const [action, setAction] = useState<'center' | 'marker' | 'manual' | ''>(demo ? '' : 'center')
+  function onDetect(frame: ImageData, scale: number) {
     if (demo) return
-    seenFrame.current = { frame, scale }
     const circle = detectRim(frame.data, frame.width, frame.height)
     if (!circle) {
-      setError('未找到完整轮缘，请依次选择轴心和外缘。')
+      setError('未自动识别到转轴中心，请先点选旋转中心。')
       setAction('center')
       return
     }
     const c = { x: circle.x / scale, y: circle.y / scale }
-    const r = circle.r / scale
-    setSingle(false)
-    setRim({ ...c, r, quality: circle.quality })
     setCenter(c)
-    const keepMarker =
-      !reset &&
-      customMarker &&
-      marker &&
-      Math.hypot(marker.x - c.x, marker.y - c.y) >= 12 &&
-      Math.hypot(marker.x - c.x, marker.y - c.y) <= r * 1.08
-    if (!keepMarker) {
-      const feat = suggestFeature(frame.data, frame.width, frame.height, circle, circle.r)
-      if (feat && isVividAt(frame, feat.x, feat.y)) {
-        setMarker({ x: feat.x / scale, y: feat.y / scale })
-        setCustomMarker(true)
-      } else {
-        setMarker({ x: c.x, y: c.y - r * 0.84 })
-        setCustomMarker(false)
-      }
+    const feat = suggestFeature(frame.data, frame.width, frame.height, circle, circle.r)
+    if (feat && isVividAt(frame, feat.x, feat.y)) {
+      setMarker({ x: feat.x / scale, y: feat.y / scale })
+    } else {
+      setMarker(null)
     }
-    // A fresh suggestion is only a starting point: stay in click/drag mode so the user can place or
-    // fine-tune the reference point exactly where they want it.
-    setAction(manual ? 'manual' : keepMarker ? '' : 'marker')
+    // Always stay in marker click/drag mode so the user can place or fine-tune the marker center.
+    setAction(manual ? 'manual' : 'marker')
     setAuto([])
     setError('')
     seek(start)
@@ -232,7 +212,7 @@ function Session({
     setError('')
     setAction('')
     try {
-      const results = await track(f, c, p, a, b, setProgress, ctrl.signal, single ? undefined : rim?.r)
+      const results = await track(f, c, p, a, b, setProgress, ctrl.signal)
       if (ctrl.signal.aborted) return
       setAuto(results)
       if (results.filter((x) => x.quality > 0).length < 3)
@@ -262,51 +242,20 @@ function Session({
     seek(a)
     setAuto([])
     setError('')
-    if (start !== a && single) {
+    if (start !== a) {
       setMarker(null)
-      setCustomMarker(false)
     }
     setClicks((prev) => prev.filter((p) => p.t >= ts[a] && p.t <= ts[b]))
-    setAction(
-      !center
-        ? 'center'
-        : manual
-          ? 'manual'
-          : !single && !rim
-            ? 'rim'
-            : start !== a && single
-              ? 'marker'
-              : '',
-    )
+    setAction(!center ? 'center' : manual ? 'manual' : start !== a ? 'marker' : '')
   }
   function drag(kind: HandleKind, p: Point, done: boolean) {
     if (busy) return
     if (kind === 'center') {
       setError('')
       setCenter(p)
-      if (rim) setRim({ ...p, r: rim.r, quality: rim.quality })
       setAuto([])
       if (done && action === 'center') {
-        setAction(manual ? 'manual' : !single && !rim ? 'rim' : !marker ? 'marker' : '')
-      }
-    } else if (kind === 'rim' && center) {
-      const r = Math.hypot(p.x - center.x, p.y - center.y)
-      if (r < 18) {
-        if (done) setError('轮缘距离轴心过近。')
-        return
-      }
-      setError('')
-      setRim({ ...center, r, quality: 1 })
-      setAuto([])
-      if (done) {
-        const dist = marker ? Math.hypot(marker.x - center.x, marker.y - center.y) : 0
-        const keep = marker && dist >= 12 && (customMarker || dist <= r * 1.08)
-        if (!keep) {
-          const theta = Math.atan2(p.y - center.y, p.x - center.x)
-          setMarker({ x: center.x + 0.84 * r * Math.cos(theta), y: center.y + 0.84 * r * Math.sin(theta) })
-          setCustomMarker(false)
-        }
-        if (action === 'rim') setAction('')
+        setAction(manual ? 'manual' : !marker ? 'marker' : '')
       }
     } else if (kind === 'marker') {
       if (frame !== start) {
@@ -316,27 +265,12 @@ function Session({
         }
         return
       }
-      let next = p
-      if (center) {
-        const dx = p.x - center.x
-        const dy = p.y - center.y
-        const dist = Math.hypot(dx, dy)
-        if (dist < 12) {
-          if (done) setError('标记太靠近轴心，请选取更靠外的位置。')
-          return
-        }
-        if (!single && rim && dist > rim.r * 1.08) {
-          if (action === 'marker') {
-            if (done) setError('参考点在轮缘以外，请先将紫色轮缘拖大或重新选取。')
-            return
-          }
-          const maxR = rim.r * 1.08
-          next = { x: center.x + (dx / dist) * maxR, y: center.y + (dy / dist) * maxR }
-        }
+      if (center && Math.hypot(p.x - center.x, p.y - center.y) < 12) {
+        if (done) setError('标记太靠近轴心，请选取更靠外的位置。')
+        return
       }
       setError('')
-      setMarker(next)
-      setCustomMarker(true)
+      setMarker(p)
       setAuto([])
       if (done && action === 'marker') setAction('')
     }
@@ -344,7 +278,7 @@ function Session({
   function mark(p: Point) {
     if (busy) return
     setError('')
-    if (action === 'center' || action === 'rim' || action === 'marker') {
+    if (action === 'center' || action === 'marker') {
       drag(action, p, true)
       if (action === 'center') seek(start)
     } else if (action === 'manual' && center) {
@@ -376,8 +310,7 @@ function Session({
           marker,
           start: ts[start],
           end: ts[end],
-          rim: rim?.r,
-          whole: !single,
+          whole: false,
         }
       : null
   const prior = lab.rows.find(
@@ -404,15 +337,11 @@ function Session({
   const prompt =
     action === 'center'
       ? '点选或拖拽定位旋转轴心'
-      : action === 'rim'
-        ? '点选或拖拽飞轮外缘（紫色圆）'
-        : action === 'marker'
-          ? single
-            ? '点选或拖拽对准彩色圆点中心'
-            : '点选或拖拽对准轮面参考点'
-          : action === 'manual'
-            ? '点选当前帧的圆点'
-            : ''
+      : action === 'marker'
+        ? '点选或拖拽对准彩色圆点中心'
+        : action === 'manual'
+          ? '点选当前帧的圆点'
+          : ''
   const coords = (p: Point | null) => (p ? Math.round(p.x) + ', ' + Math.round(p.y) : '待选取')
   const valid = results?.points ?? []
   const placed = valid.length
@@ -487,7 +416,6 @@ function Session({
             start,
             end,
             center,
-            rim,
             onDetect,
             marker: manual ? null : marker,
             samples,
@@ -500,7 +428,7 @@ function Session({
             setFrame,
           }}
           canDrag={!busy && !manual}
-          dragTarget={action === 'center' || action === 'rim' || action === 'marker' ? action : null}
+          dragTarget={action === 'center' || action === 'marker' ? action : null}
           onDrag={drag}
           stamps={ts}
         />
@@ -527,9 +455,7 @@ function Session({
                   if (b === manual) return
                   setError('')
                   setManual(b)
-                  setAction(
-                    !center ? 'center' : b ? 'manual' : !single && !rim ? 'rim' : !marker ? 'marker' : '',
-                  )
+                  setAction(!center ? 'center' : b ? 'manual' : !marker ? 'marker' : '')
                   seek(start)
                 }}
               >
@@ -538,57 +464,6 @@ function Session({
               </button>
             ))}
           </div>
-          {!manual && (
-            <div className="bar">
-              <label className="track-choice">
-                追踪方式
-                <select
-                  disabled={busy}
-                  value={single ? 'single' : 'wheel'}
-                  onChange={(e) => {
-                    const dot = e.target.value === 'single'
-                    setSingle(dot)
-                    setError('')
-                    setAuto([])
-                    seek(start)
-                    if (dot) {
-                      // Preserve a user-picked marker; only clear the auto-placed 12-o'clock placeholder.
-                      if (!customMarker) setMarker(null)
-                      setAction(!center ? 'center' : customMarker && marker ? '' : 'marker')
-                    } else {
-                      const validForWheel =
-                        marker &&
-                        center &&
-                        rim &&
-                        Math.hypot(marker.x - center.x, marker.y - center.y) >= 12 &&
-                        Math.hypot(marker.x - center.x, marker.y - center.y) <= rim.r * 1.08
-                      if (!validForWheel) {
-                        setMarker(rim ? { x: rim.x, y: rim.y - rim.r * 0.84 } : null)
-                        setCustomMarker(false)
-                      }
-                      setAction(!center ? 'center' : rim ? '' : 'rim')
-                    }
-                  }}
-                >
-                  <option value="wheel">整轮纹理</option>
-                  <option value="single">单色标记</option>
-                </select>
-              </label>
-              {!demo && (
-                <button
-                  className="icon ghost"
-                  disabled={busy}
-                  title="重新识别轮缘"
-                  onClick={() => {
-                    const cached = seenFrame.current
-                    if (cached) onDetect(cached.frame, cached.scale, true)
-                  }}
-                >
-                  <RotateCcw />
-                </button>
-              )}
-            </div>
-          )}
           <div className="pickers">
             <button
               disabled={busy || !ts.length}
@@ -602,20 +477,6 @@ function Session({
               旋转中心<span>{coords(center)}</span>
               <ChevronRight />
             </button>
-            {!manual && !single && (
-              <button
-                disabled={busy || !center || !ts.length}
-                aria-pressed={action === 'rim'}
-                onClick={() => {
-                  seek(start)
-                  setAction('rim')
-                }}
-              >
-                <CircleDashed />
-                飞轮外缘<span>{rim ? Math.round(rim.r) + ' px' : '待选取'}</span>
-                <ChevronRight />
-              </button>
-            )}
             {manual ? (
               <button
                 disabled={busy || !clicks.length}
@@ -629,7 +490,7 @@ function Session({
               </button>
             ) : (
               <button
-                disabled={busy || !ts.length || !center || (!single && !rim)}
+                disabled={busy || !ts.length || !center}
                 aria-pressed={action === 'marker'}
                 onClick={() => {
                   seek(start)
@@ -637,7 +498,7 @@ function Session({
                 }}
               >
                 <CircleDot className="green" />
-                {single ? '彩色标记' : '角度参考点'}
+                彩色标记
                 <span>{coords(marker)}</span>
                 <ChevronRight />
               </button>
@@ -666,7 +527,7 @@ function Session({
           ) : (
             <button
               className="primary block"
-              disabled={!file || !ts.length || !center || !marker || !slow || (!single && !rim)}
+              disabled={!file || !ts.length || !center || !marker || !slow}
               onClick={() => void analyze(file!, center!, marker!, ts[start], ts[end])}
             >
               {auto.length ? <RotateCcw /> : <Scan />}
