@@ -26,6 +26,7 @@ import {
   PanelRightClose as BracketRight,
 } from 'lucide-react'
 import type { Point, Sample } from './video'
+import { playDecodedFrames } from './playback'
 
 function frameAt(stamps: number[], time: number) {
   let lo = 0,
@@ -96,6 +97,9 @@ export function Player({
   const captured = useRef(false)
   const [wide, setWide] = useState(false)
   const [rate, setRate] = useState(1)
+  const rateRef = useRef(rate)
+  rateRef.current = rate
+  const hasCanvasFrame = useRef(false)
   const [w, h] = size,
     last = stamps.length - 1,
     t = stamps[frame] ?? 0
@@ -112,7 +116,8 @@ export function Player({
   const [presented, setPresented] = useState<number | null>(null)
   const shown = useRef<number | null>(null)
   const activeFrame = paused ? (presented !== frame ? null : presented) : (shown.current ?? presented)
-  const compositePlayback = !paused && ready && overlay && samples.length > 0
+  const compositePlayback = !paused && ready && overlay && samples.length > 0 && !!file
+  const showCanvas = compositePlayback || (paused && activeFrame === null && hasCanvasFrame.current)
   const targeting = review || !!prompt
   const hideCenter = useId()
   const positions = useMemo(() => new Map(samples.map((s) => [Math.round(s.t * 1e6), s])), [samples])
@@ -193,6 +198,7 @@ export function Player({
     if (!file) return
     captured.current = false
     shown.current = null
+    hasCanvasFrame.current = false
     dragRef.current = null
     setDragging(null)
     setHovered(null)
@@ -227,8 +233,10 @@ export function Player({
       shown.current = n
       setPresented(n)
     }
+    const ctrl = new AbortController()
     const cleanup = () => {
       stopped = true
+      ctrl.abort()
       if (hasCallback && videoId) v.cancelVideoFrameCallback(videoId)
       cancelAnimationFrame(animationId)
       v.removeEventListener('seeked', settle)
@@ -279,12 +287,18 @@ export function Player({
       return cleanup
     }
     let lastUiSync = 0
-    // Atomic single-canvas compositing during playback: draws the latched video frame and
-    // its matching tracking reticle into the same bitmap so Safari/Chrome hardware video layers
-    // can never run 1–2 frames ahead of the DOM SVG overlay.
-    function drawComposite(n: number) {
+    // Atomic single-canvas compositing: draws the exact decoded video bitmap and its matching
+    // tracking reticle in one pass so video and overlay can never desync on Safari or Chrome.
+    function drawComposite(
+      source: CanvasImageSource,
+      srcW: number,
+      srcH: number,
+      rot: number,
+      flp: boolean,
+      n: number,
+    ) {
       const canvas = playCanvas.current
-      if (!canvas || v.readyState < 2 || !w || !h) return
+      if (!canvas || !w || !h) return
       const scale = Math.min(1, 1440 / Math.max(w, h))
       const cw = Math.max(1, Math.round(w * scale))
       const ch = Math.max(1, Math.round(h * scale))
@@ -294,8 +308,19 @@ export function Player({
       }
       const ctx = canvas.getContext('2d', { alpha: false })
       if (!ctx) return
+      const alreadyRotated = rot % 180 !== 0 && w !== h && (srcW > srcH) === (w > h)
+      const effRot = alreadyRotated ? 0 : rot
+      const drawW = effRot % 180 === 0 ? w : h
+      const drawH = effRot % 180 === 0 ? h : w
+      ctx.save()
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
-      ctx.drawImage(v, 0, 0, w, h)
+      ctx.translate(w / 2, h / 2)
+      if (flp) ctx.scale(-1, 1)
+      if (effRot) ctx.rotate((effRot * Math.PI) / 180)
+      ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH)
+      ctx.restore()
+      ctx.setTransform(scale, 0, 0, scale, 0, 0)
+      hasCanvasFrame.current = true
 
       const sample = positions.get(Math.round(stamps[n] * 1e6))
       const sdx = sample?.dx ?? 0
@@ -410,54 +435,90 @@ export function Player({
         ctx.restore()
       }
     }
-    function sync(time: number, nowMs: number) {
-      if (stopped || v.seeking || v.ended) return
-      const n = frameAt(stamps, time)
-      const changed = n !== shown.current
-      shown.current = n
-      if (compositePlayback) {
-        drawComposite(n)
-      } else if (changed) {
-        flushSync(() => setPresented(n))
-      }
-      if (changed && nowMs - lastUiSync >= 80) {
-        lastUiSync = nowMs
-        startTransition(() => setFrame(n))
-      }
-    }
-    if (compositePlayback) {
-      drawComposite(shown.current ?? frame)
-    }
-    if (v.paused) {
-      if (v.ended || frame >= last) {
-        show(null)
-        v.currentTime = stamps[0]
-      }
-      v.play().catch((e) => {
-        if (!stopped && e.name !== 'AbortError') {
-          setPaused(true)
-          setError('无法播放，请将视频转为 H.264 MP4。')
+    function startNativePlayback() {
+      if (stopped) return
+      function syncNative(time: number, nowMs: number) {
+        if (stopped || v.seeking || v.ended) return
+        const n = frameAt(stamps, time)
+        const changed = n !== shown.current
+        shown.current = n
+        if (compositePlayback) {
+          if (v.readyState >= 2) drawComposite(v, w, h, 0, false, n)
+        } else if (changed) {
+          flushSync(() => setPresented(n))
         }
+        if (changed && nowMs - lastUiSync >= 80) {
+          lastUiSync = nowMs
+          startTransition(() => setFrame(n))
+        }
+      }
+      if (v.paused) {
+        if (v.ended || frame >= last) {
+          show(null)
+          v.currentTime = stamps[0]
+        }
+        v.play().catch((e) => {
+          if (!stopped && e.name !== 'AbortError') {
+            setPaused(true)
+            setError('无法播放，请将视频转为 H.264 MP4。')
+          }
+        })
+      }
+      if (hasCallback) {
+        const follow: VideoFrameRequestCallback = (now, metadata) => {
+          if (stopped) return
+          syncNative(metadata.mediaTime, now)
+          if (!stopped) videoId = v.requestVideoFrameCallback(follow)
+        }
+        videoId = v.requestVideoFrameCallback(follow)
+      } else {
+        function tick(now: number) {
+          if (stopped) return
+          syncNative(v.currentTime, now)
+          if (!stopped) animationId = requestAnimationFrame(tick)
+        }
+        animationId = requestAnimationFrame(tick)
+      }
+    }
+
+    if (compositePlayback && file) {
+      // Keep HTMLVideoElement paused and stream decoded frames directly via WebCodecs so
+      // each frame's pixels and tracking circle are guaranteed to come from the exact same PTS.
+      v.pause()
+      const startIdx = frame >= last ? 0 : frame
+      if (v.readyState >= 2) drawComposite(v, w, h, 0, false, shown.current ?? startIdx)
+      void playDecodedFrames({
+        file,
+        startTime: stamps[startIdx],
+        endTime: stamps[last],
+        getRate: () => rateRef.current,
+        onFrame: (source, srcW, srcH, rot, flp, mediaT) => {
+          if (stopped) return
+          const n = frameAt(stamps, mediaT)
+          const changed = n !== shown.current
+          shown.current = n
+          drawComposite(source, srcW, srcH, rot, flp, n)
+          const now = performance.now()
+          if (changed && now - lastUiSync >= 70) {
+            lastUiSync = now
+            startTransition(() => setFrame(n))
+          }
+        },
+        onEnd: () => {
+          if (stopped) return
+          shown.current = last
+          setFrame(last)
+          setPaused(true)
+        },
+        onFallback: startNativePlayback,
+        signal: ctrl.signal,
       })
+      return cleanup
     }
-    if (hasCallback) {
-      const follow: VideoFrameRequestCallback = (now, metadata) => {
-        if (stopped) return
-        // With atomic canvas compositing, drawImage(v) captures the exact frame at metadata.mediaTime.
-        sync(metadata.mediaTime, now)
-        if (!stopped) videoId = v.requestVideoFrameCallback(follow)
-      }
-      videoId = v.requestVideoFrameCallback(follow)
-    } else {
-      function tick(now: number) {
-        if (stopped) return
-        sync(v.currentTime, now)
-        if (!stopped) animationId = requestAnimationFrame(tick)
-      }
-      animationId = requestAnimationFrame(tick)
-    }
+
+    startNativePlayback()
     return cleanup
-  }, [ready, stamps, paused, paused ? frame : -1, rate, compositePlayback, positions, center, marker, wheel, radius, start, u, w, h])
+  }, [ready, file, stamps, paused, paused ? frame : -1, compositePlayback ? 0 : rate, compositePlayback, positions, center, marker, wheel, radius, start, u, w, h])
   // Arrow keys nudge the last-touched handle by 1 video pixel (Shift = 5) for pixel-exact centring.
   useEffect(() => {
     if (!dragEnabled || !onDrag) return
@@ -491,7 +552,11 @@ export function Player({
     if (!paused) {
       const v = video.current
       v?.pause()
-      const idx = v && stamps.length ? frameAt(stamps, v.currentTime) : shown.current
+      const idx = compositePlayback
+        ? shown.current
+        : v && stamps.length
+          ? frameAt(stamps, v.currentTime)
+          : shown.current
       if (idx !== null) setFrame(idx)
     }
     setPaused(!paused)
@@ -630,7 +695,7 @@ export function Player({
               }}
               onError={() => setError('此设备无法播放该文件，请转为 H.264 MP4 后导入。')}
             />
-            <canvas ref={playCanvas} style={{ display: compositePlayback ? 'block' : 'none' }} />
+            <canvas ref={playCanvas} style={{ display: showCanvas ? 'block' : 'none' }} />
             <svg
               className={svgClass}
               viewBox={'0 0 ' + w + ' ' + h}
@@ -644,7 +709,7 @@ export function Player({
                 if (!dragRef.current && hovered) setHovered(null)
               }}
             >
-              {!compositePlayback && point && (
+              {!showCanvas && point && (
                 <defs>
                   <mask id={hideCenter} maskUnits="userSpaceOnUse" x={0} y={0} width={w} height={h}>
                     <rect fill="white" x={0} y={0} width={w} height={h} />
@@ -652,7 +717,7 @@ export function Player({
                   </mask>
                 </defs>
               )}
-              {!compositePlayback && activeFrame !== null && (overlay || targeting) && (
+              {!showCanvas && activeFrame !== null && (overlay || targeting) && (
                 <g fill="none">
                   <g mask={point ? 'url(#' + hideCenter + ')' : undefined}>
                     <g transform={'translate(' + dx + ' ' + dy + ')'}>
