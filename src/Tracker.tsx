@@ -173,6 +173,7 @@ function Session({
   const job = useRef<AbortController | null>(null)
   const [saving, setSaving] = useState(false),
     [note, setNote] = useState('')
+  const [notices, setNotices] = useState<string[]>([])
   const s = demo ? config : lab.setup
   const busy = progress !== null
   useEffect(() => {
@@ -212,15 +213,25 @@ function Session({
     setPaused(true)
     setProgress(0)
     setError('')
+    setNotices([])
     setAction('')
     try {
       const results = await track(f, c, p, a, b, setProgress, ctrl.signal)
       if (ctrl.signal.aborted) return
       setAuto(results)
-      if (results.filter((x) => x.quality > 0).length < 3)
-        setError('有效帧不足，请重新标定、调整分析区间或切换到手动逐帧。')
+      if (results.filter((x) => x.quality > 0).length < 3) {
+        setNotices(['有效帧不足，请重新标定、调整分析区间或切换到手动逐帧。'])
+      } else if (!demo) {
+        const nextFit = fit(results, c, slow)
+        const list: string[] = []
+        if (nextFit?.points.some((pt) => Math.abs(pt.residual) > 0.35)) {
+          list.push('角位置偏离匀加速模型，请核对驱动区间。')
+        }
+        if (nextFit?.warnings.length) list.push(...nextFit.warnings)
+        if (list.length) setNotices(list)
+      }
     } catch (e) {
-      if (!ctrl.signal.aborted) setError((e as Error).message)
+      if (!ctrl.signal.aborted) setNotices([(e as Error).message])
     } finally {
       if (!ctrl.signal.aborted) {
         setProgress(null)
@@ -348,7 +359,6 @@ function Session({
   const valid = results?.points ?? []
   const placed = valid.length
   const local = useMemo(() => valid.map((p) => p.t), [results])
-  const changing = results && valid.some((p) => Math.abs(p.residual) > 0.35)
   const cursor = t >= 0 && t <= (valid.at(-1)?.t ?? 0) ? t : undefined
   const [chart, setChart] = useState(0)
   const slots = useChartSlots()
@@ -618,7 +628,7 @@ function Session({
       </div>
       {results && (
         <div className="panel chart-panel chart-deck">
-          {(slots < 4 || changing || results.warnings.length > 0 || compare) && (
+          {(slots < 4 || compare) && (
             <div className="bar deck-bar">
               {slots === 1 && (
                 <div className="chart-tabs">
@@ -649,19 +659,11 @@ function Session({
                   </button>
                 </div>
               )}
-              <div className="actions">
-                {changing && <span className="warning compact-warn">偏离匀加速，请核对区间</span>}
-                {results.warnings.map((w) => (
-                  <span className="warning compact-warn" key={w}>
-                    {w}
-                  </span>
-                ))}
-                {compare && (
-                  <span className="comparison compact-warn">
-                    对照 {compare.n} 点 · 差 {fmt(compare.mae)} rad
-                  </span>
-                )}
-              </div>
+              {compare && (
+                <span className="comparison compact-warn">
+                  对照 {compare.n} 点 · 差 {fmt(compare.mae)} rad
+                </span>
+              )}
             </div>
           )}
           <div className="deck-grid" style={{ gridTemplateColumns: `repeat(${visibleCharts.length}, minmax(0, 1fr))` }}>
@@ -683,6 +685,18 @@ function Session({
             })}
           </div>
         </div>
+      )}
+      {notices.length > 0 && (
+        <Modal title="测量提示" close={() => setNotices([])}>
+          <ul className="notice-list">
+            {notices.map((msg) => (
+              <li key={msg}>{msg}</li>
+            ))}
+          </ul>
+          <button className="primary block" onClick={() => setNotices([])}>
+            我知道了
+          </button>
+        </Modal>
       )}
       {saving && (
         <Modal title={prior ? '更新实验记录' : '存入实验记录'} close={() => setSaving(false)}>

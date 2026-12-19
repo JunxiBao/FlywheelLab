@@ -978,6 +978,15 @@ textarea {
   resize: vertical;
   min-height: 80px;
 }
+.notice-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
 @media (max-width: 1120px) {
   .storage {
     display: none;
