@@ -110,7 +110,7 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
             <Field label="外半径 Rₒ" unit="mm" {...prop('ro')} />
             <Field label="内半径 Rᵢ" optional unit="mm" {...prop('ri')} />
           </div>
-          <p className="hint">实心圆盘 Rᵢ = 0，薄环 Rᵢ = Rₒ。同轴安装时 d = 0。</p>
+          <p className="hint">实心圆盘 Rᵢ = 0，同轴 d = 0</p>
           {part.ri > part.ro && <div className="warning">内半径不能超过外半径。</div>}
           <div className="rule" />
           <div className="bar">
@@ -121,7 +121,7 @@ export function Theory({ lab, update, go }: { lab: Lab; update: Update; go: (i: 
       <div className="bar theory-total">
         <div>
           <h2>整机理论转动惯量</h2>
-          <p className="hint">共 {parts.length} 项 · 仅含共同绕主轴转动的组件</p>
+          <p className="hint">共 {parts.length} 项</p>
         </div>
         <strong className="mono">
           {Number.isFinite(total) ? fmt(total, 8) + ' kg·m²' : '参数待补全'}

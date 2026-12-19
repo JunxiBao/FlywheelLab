@@ -865,9 +865,7 @@ export function Player({
                   ? '松开完成轴心微调'
                   : dragging === 'rim'
                     ? '松开完成轮缘微调'
-                    : wheel
-                      ? '可拖拽轴心、轮缘或圆圈微调，选中后方向键 1 px 微调（Shift 5 px）'
-                      : '可拖拽轴心或圆圈微调，选中后方向键 1 px 微调（Shift 5 px）')}
+                    : '拖拽或方向键微调')}
           </div>
         )}
       </div>

@@ -93,7 +93,6 @@ export function Tracker(props: Props) {
             <FileVideo />
             {clip.file?.name ?? 'Flywheel.mp4'}
           </span>
-          {clip.demo && <span className="tag">模拟视频</span>}
         </div>
         <div className="actions">
           {!clip.demo && (
@@ -336,17 +335,15 @@ function Session({
   }
   const prompt =
     action === 'center'
-      ? '点选或拖拽定位旋转轴心'
+      ? '点选旋转轴心'
       : action === 'marker'
-        ? '点选或拖拽对准彩色圆点中心'
+        ? '点选彩色圆点'
         : action === 'manual'
-          ? '点选当前帧的圆点'
+          ? '点选当前帧圆点'
           : ''
   const coords = (p: Point | null) => (p ? Math.round(p.x) + ', ' + Math.round(p.y) : '待选取')
   const valid = results?.points ?? []
   const placed = valid.length
-  const span = placed ? valid[placed - 1].t - valid[0].t : 0
-  const change = placed ? valid[placed - 1].theta - valid[0].theta : 0
   const local = useMemo(() => valid.map((p) => p.t), [results])
   const changing = results && valid.some((p) => Math.abs(p.residual) > 0.35)
   const cursor = t >= 0 && t <= (valid.at(-1)?.t ?? 0) ? t : undefined
@@ -505,7 +502,7 @@ function Session({
             )}
           </div>
           <div className="slow">
-            <Field label="视频慢放倍数" unit="×" value={slow} onChange={setSlow} />
+            <Field label="慢放倍数" unit="×" value={slow} onChange={setSlow} />
           </div>
           <div className="rule" />
           <h2>
@@ -550,77 +547,60 @@ function Session({
           <Metric label="拟合优度 R²" value={results.r2.toFixed(5)} />
         </div>
       )}
-      {results && (
-        <div className="motion-totals">
-          <span>
-            净转动 <b>{fmt(change / 2 / Math.PI, 3)}</b> 圈
-          </span>
-          <span>
-            平均角速度 <b>{fmt(change / span, 3)}</b> rad/s
-          </span>
-          <span>
-            有效采样{' '}
-            <b>
-              {placed} / {samples.length}
-            </b>
-          </span>
-        </div>
-      )}
       {changing && (
-        <div className="warning">角位置偏离匀加速模型，整段拟合不能代表局部运动。请核对驱动区间。</div>
+        <div className="warning">角位置偏离匀加速模型，请核对驱动区间。</div>
       )}
       {results?.warnings.map((s) => (
         <div className="warning" key={s}>
           {s}
         </div>
       ))}
-      {trace && auto.length + clicks.length > 0 && (
-        <div className="data-head bar">
-          <h2>{mode}测量</h2>
-          <div className="actions">
-            <button onClick={() => saveTrace(file!.name, trace)}>
-              <FileDown />
-              逐帧 CSV
-            </button>
-            {demo ? (
-              <button onClick={() => records(true)}>
-                模拟实验记录
-                <ChevronRight />
-              </button>
-            ) : (
-              <button
-                className="primary"
-                onClick={() => {
-                  setNote(prior?.note ?? '')
-                  setSaving(true)
-                }}
-                disabled={!ok}
-              >
-                {prior ? <RotateCcw /> : <Plus />}
-                {prior ? '更新记录' : '存入记录'}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
       {compare && (
         <div className="comparison">
-          自动与手动对照 · {compare.n} 个同时间点 · 起点对齐后平均角度绝对差 {fmt(compare.mae)} rad{' '}
+          自动与手动对照 · {compare.n} 点 · 平均差 {fmt(compare.mae)} rad{' '}
           {handFit && autoFit && ' · |Δα| = ' + fmt(Math.abs(handFit.alpha - autoFit.alpha)) + ' rad/s²'}
         </div>
       )}
       {results && (
         <div className="panel chart-panel">
-          <div className="chart-tabs">
-            {['角速度 ω', '角位置 θ', '拟合残差', '角加速度 α'].map((v, i) => (
-              <button key={i} aria-pressed={chart === i} onClick={() => setChart(i)}>
-                {v}
-              </button>
-            ))}
+          <div className="bar chart-head">
+            <div className="chart-tabs">
+              {['角速度 ω', '角位置 θ', '拟合残差', '角加速度 α'].map((v, i) => (
+                <button key={i} aria-pressed={chart === i} onClick={() => setChart(i)}>
+                  {v}
+                </button>
+              ))}
+            </div>
+            {trace && auto.length + clicks.length > 0 && (
+              <div className="actions">
+                <button onClick={() => saveTrace(file!.name, trace)}>
+                  <FileDown />
+                  CSV
+                </button>
+                {demo ? (
+                  <button onClick={() => records(true)}>
+                    示例记录
+                    <ChevronRight />
+                  </button>
+                ) : (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setNote(prior?.note ?? '')
+                      setSaving(true)
+                    }}
+                    disabled={!ok}
+                  >
+                    {prior ? <RotateCcw /> : <Plus />}
+                    {prior ? '更新记录' : '存入记录'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <Plot
             title={['角速度随时间变化', '角位置与二次拟合', '角位置残差', '角加速度随时间变化'][chart]}
-            xLabel="实际时间 t (s)"
+            xLabel="时间 t (s)"
             yLabel={['ω (rad/s)', 'θ (rad)', 'Δθ (rad)', 'α (rad/s²)'][chart]}
             series={series}
             cursor={cursor}
@@ -628,7 +608,7 @@ function Session({
           />
           <div className="formula mono">
             θ(t) = {fmt(results.theta0)} + ({fmt(results.omega0)})t + ({fmt(results.alpha / 2)}
-            )t²　·　逆时针为正
+            )t²
           </div>
         </div>
       )}

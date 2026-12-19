@@ -425,7 +425,7 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
         </div>
       </div>
       <div className="xp-print-only">
-        Flywheel Lab · AP Physics C · {sim ? '模拟数据，仅供演示' : '整机转动惯量实验'} ·{' '}
+        Flywheel Lab · {sim ? '模拟数据' : '整机转动惯量实验'} ·{' '}
         {new Date().toLocaleDateString('zh-CN')}
       </div>
       <div className="bar xp-context">
@@ -519,12 +519,8 @@ export function Analysis({ sim, setSim, lab, go }: Props) {
                 {fmt(Math.abs(fit.intercept), 8)}
               </p>
               <div className="hint">
-                斜率标准误 {fmt(fit.seSlope, 8)} kg·m²　截距标准误 {fmt(fit.seIntercept, 8)} N·m
+                斜率标准误 {fmt(fit.seSlope, 8)} kg·m² · 截距标准误 {fmt(fit.seIntercept, 8)} N·m
               </div>
-              <p className="hint">
-                按下落方向取正。T 为绕线轮侧张力，τ = rT。截距估计等效阻力矩。横纵坐标均含
-                α，回归标准误未涵盖全部系统误差。
-              </p>
             </div>
             <div>
               <div className="bar">

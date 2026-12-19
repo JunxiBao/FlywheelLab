@@ -10,8 +10,6 @@ import {
   ScanLine,
   TableProperties,
   CircleDashed,
-  HardDrive,
-  ShieldCheck,
 } from 'lucide-react'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource/ibm-plex-mono/latin-400.css'
@@ -94,10 +92,6 @@ function App() {
             ))}
           </nav>
           <div className="actions tools">
-            <span className="storage">
-              <HardDrive />
-              {storage}
-            </span>
             <button disabled={!loaded} onClick={() => show(true)}>
               <Database />
               数据管理
@@ -128,19 +122,12 @@ function App() {
           <p>读取本地记录中…</p>
         )}
       </main>
-      <footer className="shell bar">
-        <span>
-          <ShieldCheck />
-          视频仅在本机处理
-        </span>
-        <span>AP Physics C · Mechanics</span>
-      </footer>
       {modal && (
         <Modal title="数据管理" close={close}>
           <h3>
-            <Files /> {lab.rows.length} 条正式实验 · {lab.parts.length} 个组件
+            <Files /> {lab.rows.length} 条实验 · {lab.parts.length} 个组件
           </h3>
-          <p className="hint">备份包含模型、参数、记录和已保存的逐帧坐标。原视频请单独保管。</p>
+          <p className="hint">导出或恢复模型、参数与记录（不含原视频）。</p>
           <button
             className="block primary"
             onClick={() =>
